@@ -62,7 +62,7 @@ fun buildFeatures(options: NexusController.Options, permissions: NexusController
                 appNotifications,
                 keepConnected(optional = false))) else null,
         if (notificationRelay) feature(FeatureId.Sms, "SMS no Mac", "Leia e responda SMS pelo Mac", options.sms, listOf(
-            Requirement("Ler e enviar SMS", "Permitir SMS", "Configuração do Android", state(access.sms), StepAction.RequestSms),
+            Requirement("Ler e enviar SMS", "Permitir SMS", SmsPermissionHelp.hint, state(access.sms), StepAction.RequestSms),
             mac(permissions.sms, "SMS"),
             keepConnected(optional = false))) else null,
         feature(FeatureId.Mirror, "Espelhar tela", "Mostre a tela do celular no Mac", options.mirror, listOf(

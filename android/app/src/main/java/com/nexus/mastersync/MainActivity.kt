@@ -11,6 +11,7 @@ import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
@@ -35,6 +36,7 @@ import com.nexus.mastersync.protocol.Wire
 import com.nexus.mastersync.ui.NexusActions
 import com.nexus.mastersync.ui.NexusScreen
 import com.nexus.mastersync.ui.features.FeatureId
+import com.nexus.mastersync.ui.features.SmsPermissionHelp
 import com.nexus.mastersync.ui.Tab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -99,11 +101,21 @@ class MainActivity : ComponentActivity() {
         nexus.update(nexus.options.value.copy(gallery = permitted))
         if (!permitted) nexus.note("Selecione as fotos e os vídeos que o Mac pode ver.")
     }
+    private var smsRequestedAt = 0L
     private val smsAccess = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val permitted = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED &&
             checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
         nexus.update(nexus.options.value.copy(sms = permitted))
-        if (!permitted) nexus.note("Sem a permissão de SMS o Mac não consegue ler nem enviar mensagens.")
+        if (!permitted) {
+            // An instant answer means Android never showed the dialog (restricted setting or "don't ask again"):
+            // take the person to the app's settings, where the permission can be turned on by hand.
+            if (SmsPermissionHelp.dialogWasSkipped(SystemClock.elapsedRealtime() - smsRequestedAt)) {
+                nexus.note(SmsPermissionHelp.instructions(Build.VERSION.SDK_INT))
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            } else {
+                nexus.note("Sem a permissão de SMS o Mac não consegue ler nem enviar mensagens.")
+            }
+        }
     }
     private val chooseFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { nexus.offerFile(it) }
@@ -404,6 +416,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestSms() {
+        smsRequestedAt = SystemClock.elapsedRealtime()
         smsAccess.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS,
             Manifest.permission.READ_CONTACTS))
     }
