@@ -32,6 +32,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.nexus.mastersync.services.ConnectionService
 import com.nexus.mastersync.services.ScanLibrary
 import com.nexus.mastersync.services.ScreenMirrorService
+import com.nexus.mastersync.services.SharedLink
 import com.nexus.mastersync.protocol.Wire
 import com.nexus.mastersync.ui.NexusActions
 import com.nexus.mastersync.ui.NexusScreen
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private val tab = mutableStateOf(Tab.Home)
     private val openFeature = mutableStateOf<FeatureId?>(null)
     private val shared = mutableStateOf<Uri?>(null)
+    private val sharedText = mutableStateOf<String?>(null)
     private val documents = mutableStateOf<List<ScanLibrary.Document>>(emptyList())
     private val busy = mutableStateOf(false)
     private val recognized = mutableStateOf<String?>(null)
@@ -263,6 +265,7 @@ class MainActivity : ComponentActivity() {
                 nexus = nexus, actions = actions, tab = tab.value, navigate = { tab.value = it },
                 openFeature = openFeature.value, setOpenFeature = { openFeature.value = it },
                 shared = shared.value, clearShared = { shared.value = null },
+                sharedText = sharedText.value, clearSharedText = { sharedText.value = null },
                 documents = documents.value, scannerBusy = busy.value, recognized = recognized.value
             )
         }
@@ -316,6 +319,7 @@ class MainActivity : ComponentActivity() {
             val stream: Uri? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 else intent.getParcelableExtra(Intent.EXTRA_STREAM)
             shared.value = stream?.takeIf { it.scheme == "content" }
+            if (shared.value == null) sharedText.value = SharedLink.draft(intent.getStringExtra(Intent.EXTRA_TEXT))
             tab.value = Tab.Conversation
         } else if (intent.getBooleanExtra("open-share", false)) tab.value = Tab.Conversation
         else if (intent.getStringExtra("accept-scan") != null) {

@@ -80,6 +80,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Uri?, clearShared: () -> Unit,
+                       sharedText: String?, clearSharedText: () -> Unit,
                        onOpenFeature: (FeatureId) -> Unit, onOpenConnection: () -> Unit) {
     val c = LocalNexusColors.current
     val context = LocalContext.current
@@ -94,6 +95,7 @@ fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Ur
     val peer = status.connected?.id
     val items = remember(peer, messages, sent, received) { timeline(peer, messages, sent, received) }
     var draft by rememberSaveable(peer) { mutableStateOf("") }
+    LaunchedEffect(sharedText) { sharedText?.let { draft = it; clearSharedText() } }
     val connected = peer != null
     val blocker = chatBlocker(connected, options, permission, wantsFiles = false)
     // Sending files does not depend on chat being enabled on the Mac.
