@@ -173,18 +173,13 @@ struct Sidebar: View {
     }
 
     private var clipboardCard: some View {
-        let latest = model.clipboard.items.first
+        let latest = model.clipboard
         return Button { model.section = .clipboard } label: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Label { caption("Área de transferência") } icon: {
                     Image(systemName: "document.on.clipboard").font(.system(size: 10)).foregroundStyle(palette.muted)
                 }
-                Text(latest?.text ?? "Nada copiado ainda.")
-                    .font(.system(size: 12.5)).lineLimit(2).multilineTextAlignment(.leading)
-                    .foregroundStyle(latest == nil ? palette.muted : palette.ink)
-                if let latest {
-                    Text(latest.date, style: .relative).font(.system(size: 11)).foregroundStyle(palette.faint)
-                }
+                ClipboardLatestRows(mac: latest.lastMac, android: latest.lastAndroid, lines: 2)
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,6 +188,46 @@ struct Sidebar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Área de transferência")
-        .accessibilityValue(latest?.text ?? "vazia")
+        .accessibilityValue([latest.lastMac.map { "No Mac: \($0.text)" }, latest.lastAndroid.map { "No celular: \($0.text)" }]
+            .compactMap { $0 }.joined(separator: ". ").nonEmpty ?? "vazia")
+    }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+/// The last text copied on the Mac and the last one copied on the phone, one under the other.
+struct ClipboardLatestRows: View {
+    let mac: ClipboardItem?
+    let android: ClipboardItem?
+    var lines = 2
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let palette = NexusPalette(scheme: scheme)
+        VStack(alignment: .leading, spacing: 8) {
+            if mac == nil && android == nil {
+                Text("Nada copiado ainda.").font(.system(size: 12.5)).foregroundStyle(palette.muted)
+            }
+            row("laptopcomputer", "No Mac", mac, palette)
+            row("iphone", "No celular", android, palette)
+        }
+    }
+
+    @ViewBuilder private func row(_ icon: String, _ title: String, _ item: ClipboardItem?, _ palette: NexusPalette) -> some View {
+        if let item {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Image(systemName: icon).font(.system(size: 9.5))
+                    Text(title).font(.system(size: 10.5, weight: .semibold))
+                    Text(item.date, style: .relative).font(.system(size: 10.5)).foregroundStyle(palette.faint)
+                }
+                .foregroundStyle(palette.muted)
+                Text(item.text).font(.system(size: 12.5)).lineLimit(lines).multilineTextAlignment(.leading)
+                    .foregroundStyle(palette.ink)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }

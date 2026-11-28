@@ -249,10 +249,8 @@ struct MenuBarPanel: View {
 
     private var clipboard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("COPIADO NO CELULAR").font(.system(size: 10.5, weight: .semibold)).tracking(0.7).foregroundStyle(palette.muted)
-            Text(model.clipboard.items.first?.text ?? "Nada copiado ainda.")
-                .font(.system(size: 12.5)).lineLimit(2).lineSpacing(1)
-                .foregroundStyle(model.clipboard.items.isEmpty ? palette.muted : palette.ink)
+            Text("ÁREA DE TRANSFERÊNCIA").font(.system(size: 10.5, weight: .semibold)).tracking(0.7).foregroundStyle(palette.muted)
+            ClipboardLatestRows(mac: model.clipboard.lastMac, android: model.clipboard.lastAndroid, lines: 2)
         }
         .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel(radius: 14)

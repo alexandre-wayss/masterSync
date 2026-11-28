@@ -42,7 +42,8 @@ enum SmsFormat {
         let date = Date(timeIntervalSince1970: Double(millis) / 1000)
         let format = Date.FormatStyle(locale: Locale(identifier: "pt_BR"), calendar: calendar, timeZone: calendar.timeZone)
         if calendar.isDate(date, inSameDayAs: now) { return date.formatted(format.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
-        if calendar.isDateInYesterday(date) { return "Ontem" }
+        // Yesterday relative to `now`, not to the real clock, so the rule is the same for any `now` (and testable).
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Ontem" }
         return date.formatted(format.day(.twoDigits).month(.twoDigits))
     }
 

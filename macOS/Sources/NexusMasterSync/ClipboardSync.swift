@@ -4,11 +4,18 @@ import ImageIO
 import NexusCore
 import UniformTypeIdentifiers
 
+/// Where a copied text came from.
+enum ClipboardSource: String, Codable {
+    case mac, android
+}
+
 struct ClipboardItem: Codable, Identifiable {
     var id = Wire.id()
     let text: String
     let date: Date
     var pinned = false
+    /// Nil for items saved by older versions.
+    var source: ClipboardSource?
 }
 
 @MainActor
@@ -16,6 +23,9 @@ final class ClipboardSync: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     @Published private(set) var skipNext = false
     @Published private(set) var error: String?
+    /// The latest text copied on each side, kept in memory only (never written to disk) so the app can show both.
+    @Published private(set) var lastMac: ClipboardItem?
+    @Published private(set) var lastAndroid: ClipboardItem?
     var recordHistory = false
     var forward: ((String) -> Void)?
     var forwardImage: ((Data, String, String) -> Void)?
@@ -35,11 +45,13 @@ final class ClipboardSync: ObservableObject {
            let entries = try? JSONDecoder().decode([ClipboardItem].self, from: data) { items = entries }
     }
 
-    func tick(sync: Bool, imagePeer: String?) {
+    /// `sync` sends what is copied on the Mac to the phone; `observe` only reads it, to show the latest Mac copy
+    /// (on whenever the clipboard feature is in use, even with sync off).
+    func tick(sync: Bool, imagePeer: String?, observe: Bool? = nil) {
         guard board.changeCount != changeCount else { return }
         changeCount = board.changeCount
-        guard sync, excludedTypes.isDisjoint(with: (board.types ?? []).map(\.rawValue)) else { return }
-        if let imagePeer, let type = imageTypes.first(where: { board.types?.contains(.init($0.identifier)) == true }),
+        guard sync || observe == true, excludedTypes.isDisjoint(with: (board.types ?? []).map(\.rawValue)) else { return }
+        if sync, let imagePeer, let type = imageTypes.first(where: { board.types?.contains(.init($0.identifier)) == true }),
            let bytes = board.data(forType: .init(type.identifier)) {
             if skipNext { skipNext = false; return }
             let expectedCount = changeCount
@@ -57,15 +69,15 @@ final class ClipboardSync: ObservableObject {
         }
         guard let text = board.string(forType: .string), Self.canSync(text) else { return }
         if skipNext { skipNext = false; return }
-        record(text)
-        forward?(text)
+        record(text, source: .mac)
+        if sync { forward?(text) }
     }
 
     func receive(_ message: Message) {
         guard message.sensitive != true, let text = message.text, Self.canSync(text) else { return }
         apply(text)
         if skipNext { skipNext = false; return }
-        record(text)
+        record(text, source: .android)
     }
 
     func receive(_ event: ADBClipboardEvent) {
@@ -134,6 +146,8 @@ final class ClipboardSync: ObservableObject {
 
     func clear() {
         items.removeAll()
+        lastMac = nil
+        lastAndroid = nil
         save()
     }
 
@@ -141,9 +155,11 @@ final class ClipboardSync: ObservableObject {
         !text.isEmpty && text.utf8.count <= 32 * 1024
     }
 
-    private func record(_ text: String) {
+    private func record(_ text: String, source: ClipboardSource) {
+        let item = ClipboardItem(text: text, date: .now, source: source)
+        if source == .mac { lastMac = item } else { lastAndroid = item }
         guard recordHistory, items.first?.text != text else { return }
-        items.insert(ClipboardItem(text: text, date: .now), at: 0)
+        items.insert(item, at: 0)
         if items.count > 100, let oldest = items.lastIndex(where: { !$0.pinned }) { items.remove(at: oldest) }
         save()
     }
