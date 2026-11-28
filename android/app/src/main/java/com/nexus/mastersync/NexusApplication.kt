@@ -101,6 +101,12 @@ class NexusController(val context: Context) {
         return true
     }
 
+    /** Asks the connected Mac to open [url] in its browser; false when no Mac is connected. */
+    fun openOnMac(url: String): Boolean {
+        val peer = client.status.value.connected?.id ?: return false
+        return client.sendTo(peer, Wire.message("openUrl").put("text", url))
+    }
+
     private fun receiveChat(peer: String, message: JSONObject) {
         val id = message.optString("id")
         if (!permissions.value.chat || !Wire.validID(id)) return
