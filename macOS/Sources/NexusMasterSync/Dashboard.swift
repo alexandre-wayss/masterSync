@@ -960,7 +960,13 @@ struct Dashboard: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(item.text).lineLimit(2).textSelection(.enabled)
-                            Text(item.date, style: .relative).font(.caption).foregroundStyle(palette.muted)
+                            HStack(spacing: 4) {
+                                if let source = item.source {
+                                    Image(systemName: source == .mac ? "laptopcomputer" : "iphone").accessibilityHidden(true)
+                                    Text(source == .mac ? "Mac ·" : "Celular ·")
+                                }
+                                Text(item.date, style: .relative)
+                            }.font(.caption).foregroundStyle(palette.muted)
                         }
                         Spacer()
                         Button { model.clipboard.apply(item.text) } label: { Image(systemName: "document.on.document") }

@@ -356,7 +356,7 @@ final class NexusModel: ObservableObject {
         updateNotifications()
         timer = Timer.publish(every: 0.45, on: .main, in: .common).autoconnect().sink { [weak self] time in
             guard let self else { return }
-            self.clipboard.tick(sync: self.clipboardEnabled, imagePeer: self.clipboardImagePeer)
+            self.clipboard.tick(sync: self.clipboardEnabled, imagePeer: self.clipboardImagePeer, observe: self.clipboardSyncActive)
             self.clipboardImages.expire()
             self.drainShareInbox()
             if let invitation = self.invitation, Int64(time.timeIntervalSince1970) >= invitation.expiresAt {
