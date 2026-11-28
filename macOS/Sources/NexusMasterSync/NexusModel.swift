@@ -1199,6 +1199,15 @@ final class NexusModel: ObservableObject {
                 adbProofResponse = (peer, nonce)
             }
         case "chat", "chatAck": receiveChat(message, peer: peer)
+        case "openUrl":
+            guard online.contains(peer) else { return }
+            if let url = LinkOpener.validURL(message.text) {
+                NSWorkspace.shared.open(url)
+                actionFeedback = "Link aberto do celular"
+                addEvent("Link aberto do celular", "safari")
+            } else {
+                actionFeedback = "Link recusado"
+            }
         case "clipboard":
             guard canClipboard(peer), message.sensitive != true else { return }
             clipboardImages.cancelIncoming()
