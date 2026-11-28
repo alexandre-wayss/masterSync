@@ -35,4 +35,16 @@ class SharedLinkTest {
         assertNull(SharedLink.draft("   "))
         assertNull(SharedLink.draft(null))
     }
+
+    @Test fun acceptsLinksJavaUriWouldReject() {
+        assertEquals("https://loja.com/busca?filter[cor]=azul", SharedLink.extract("https://loja.com/busca?filter[cor]=azul"))
+        assertEquals("https://site.com/a|b", SharedLink.extract("https://site.com/a|b"))
+        assertEquals("https://my_srv.example.com/", SharedLink.extract("https://my_srv.example.com/"))
+    }
+
+    @Test fun keepsBalancedClosingParenthesis() {
+        assertEquals("https://pt.wikipedia.org/wiki/Merc%C3%BArio_(planeta)",
+            SharedLink.extract("https://pt.wikipedia.org/wiki/Merc%C3%BArio_(planeta)"))
+        assertEquals("https://pt.wikipedia.org/wiki/X_(y)", SharedLink.extract("(veja https://pt.wikipedia.org/wiki/X_(y))."))
+    }
 }

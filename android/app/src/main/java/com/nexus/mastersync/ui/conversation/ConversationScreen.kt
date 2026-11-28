@@ -95,7 +95,8 @@ fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Ur
     val peer = status.connected?.id
     val items = remember(peer, messages, sent, received) { timeline(peer, messages, sent, received) }
     var draft by rememberSaveable(peer) { mutableStateOf("") }
-    LaunchedEffect(sharedText) { sharedText?.let { draft = it; clearSharedText() } }
+    // The draft is kept per Mac, so the shared text is only let go once a Mac is connected (a reconnect would start an empty draft).
+    LaunchedEffect(sharedText, peer) { sharedText?.let { draft = it; if (peer != null) clearSharedText() } }
     val connected = peer != null
     val blocker = chatBlocker(connected, options, permission, wantsFiles = false)
     // Sending files does not depend on chat being enabled on the Mac.

@@ -21,4 +21,11 @@ final class LinkOpenerTests: XCTestCase {
         XCTAssertNil(LinkOpener.validURL("https://x.com/" + String(repeating: "a", count: 2040)))
         XCTAssertNotNil(LinkOpener.validURL("https://x.com/" + String(repeating: "a", count: 2000)))
     }
+
+    func testAcceptsLinksBrowsersShareRaw() {
+        XCTAssertNotNil(LinkOpener.validURL("https://loja.com/busca?filter[cor]=azul"))
+        XCTAssertNotNil(LinkOpener.validURL("https://site.com/a|b"))
+        XCTAssertNotNil(LinkOpener.validURL("https://my_srv.example.com/"))
+        XCTAssertNotNil(LinkOpener.validURL("https://pt.wikipedia.org/wiki/Merc%C3%BArio_(planeta)"))
+    }
 }
