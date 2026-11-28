@@ -28,4 +28,11 @@ class SharedLinkTest {
     @Test fun rejectsTooLong() {
         assertNull(SharedLink.extract("https://x.com/" + "a".repeat(2040)))
     }
+
+    @Test fun sharedTextBecomesDraft() {
+        assertEquals("Título\nhttps://x.com", SharedLink.draft("  Título\nhttps://x.com \n"))
+        assertEquals(2048, SharedLink.draft("a".repeat(3000))?.length)
+        assertNull(SharedLink.draft("   "))
+        assertNull(SharedLink.draft(null))
+    }
 }

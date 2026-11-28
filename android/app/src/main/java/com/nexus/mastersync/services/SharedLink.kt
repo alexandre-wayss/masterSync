@@ -15,4 +15,7 @@ object SharedLink {
         val host = runCatching { URI(found).host }.getOrNull()
         return found.takeIf { !host.isNullOrEmpty() }
     }
+
+    /** Text shared with the regular "masterSync" target, ready to go into the Conversa draft, or null when blank. */
+    fun draft(text: String?): String? = text?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_BYTES)
 }

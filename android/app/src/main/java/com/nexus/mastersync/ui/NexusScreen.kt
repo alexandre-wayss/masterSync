@@ -84,6 +84,8 @@ fun NexusScreen(
     setOpenFeature: (FeatureId?) -> Unit,
     shared: Uri?,
     clearShared: () -> Unit,
+    sharedText: String?,
+    clearSharedText: () -> Unit,
     documents: List<ScanLibrary.Document>,
     scannerBusy: Boolean,
     recognized: String?
@@ -164,7 +166,7 @@ fun NexusScreen(
                             HomeScreen(status, background, features, setOpenFeature, { navigate(Tab.Connection) }, actions.readQr)
                         }
                         Tab.Conversation -> Box(Modifier.weight(1f).imePadding()) {
-                            ConversationScreen(nexus, actions, shared, clearShared,
+                            ConversationScreen(nexus, actions, shared, clearShared, sharedText, clearSharedText,
                                 onOpenFeature = { navigate(Tab.Home); setOpenFeature(it) },
                                 onOpenConnection = { navigate(Tab.Connection) })
                         }
