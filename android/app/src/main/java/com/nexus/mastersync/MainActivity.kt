@@ -20,6 +20,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -30,6 +31,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.nexus.mastersync.services.ConnectionService
+import com.nexus.mastersync.services.RequestNotifications
 import com.nexus.mastersync.services.ScanLibrary
 import com.nexus.mastersync.services.ScreenMirrorService
 import com.nexus.mastersync.services.SharedLink
@@ -258,6 +260,17 @@ class MainActivity : ComponentActivity() {
                         actions.acceptScan(false)
                     }
                 }
+            }
+        }
+        lifecycleScope.launch {
+            // The open Conversa tab shows new messages itself: no notification while it is on screen.
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    snapshotFlow { tab.value }.collect { current ->
+                        nexus.chatOnScreen = current == Tab.Conversation
+                        if (nexus.chatOnScreen) RequestNotifications.clearChat(this@MainActivity)
+                    }
+                } finally { nexus.chatOnScreen = false }
             }
         }
         setContent {

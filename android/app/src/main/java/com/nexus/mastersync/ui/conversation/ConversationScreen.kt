@@ -27,6 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -52,6 +55,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -130,7 +135,9 @@ fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Ur
             }
             items(items) { item ->
                 when (item) {
-                    is TimelineItem.Message -> Bubble(item.entry, caption(item.entry.outgoing, item.entry.time))
+                    is TimelineItem.Message -> Bubble(item.entry, caption(item.entry.outgoing, item.entry.time)) {
+                        nexus.deleteChat(item.entry)
+                    }
                     is TimelineItem.SentFile -> FileCard(item.sent.name,
                         if (item.sent.size > 0) "Enviado • ${size(item.sent.size)}" else "Enviado", outgoing = true,
                         caption = caption(true, item.sent.time))
@@ -205,16 +212,26 @@ private fun linked(text: String, accent: Color = LocalNexusColors.current.accent
 }
 
 @Composable
-private fun Bubble(entry: NexusController.ChatEntry, caption: String) {
+private fun Bubble(entry: NexusController.ChatEntry, caption: String, onDelete: () -> Unit) {
     val c = LocalNexusColors.current
+    val clipboard = LocalClipboardManager.current
+    var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (entry.outgoing) Alignment.End else Alignment.Start) {
         Caption(caption)
         val shape = if (entry.outgoing) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
         Surface(shape = shape, color = if (entry.outgoing) c.fill else c.control,
             contentColor = if (entry.outgoing) c.accentInk else c.ink,
-            border = if (entry.outgoing) null else BorderStroke(1.dp, c.border), modifier = Modifier.widthIn(max = 300.dp)) {
+            border = if (entry.outgoing) null else BorderStroke(1.dp, c.border),
+            // A long press opens the message menu; links inside still open with a tap.
+            modifier = Modifier.widthIn(max = 300.dp).pointerInput(entry.id) { detectTapGestures(onLongPress = { menu = true }) }) {
             Text(linked(entry.text, if (entry.outgoing) c.accentInk else c.accent),
                 Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Copiar") }, onClick = {
+                    clipboard.setText(AnnotatedString(entry.text)); menu = false
+                })
+                DropdownMenuItem(text = { Text("Apagar para todos") }, onClick = { menu = false; onDelete() })
+            }
         }
         if (entry.outgoing && !entry.confirmed) Muted("Sem confirmação")
     }

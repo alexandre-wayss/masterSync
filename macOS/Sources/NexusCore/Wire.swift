@@ -97,6 +97,8 @@ public struct Message: Codable {
     public var at: Int64?
     public var canReply: Bool?
     public var canDismiss: Bool?
+    /// A notice the phone app updates in place without alerting again (charging progress, a download, a timer).
+    public var quietUpdate: Bool?
     public var noticeSync: Bool?
     public var notices: [Message]?
     public var dndAllowed: Bool?

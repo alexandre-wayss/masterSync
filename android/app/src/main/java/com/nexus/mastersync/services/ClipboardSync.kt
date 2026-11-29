@@ -4,12 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.database.ContentObserver
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.nexus.mastersync.protocol.ClipboardImages
@@ -48,6 +50,9 @@ class ClipboardSync(
     private var imageWriteGeneration = 0L
     private var lastTimestamp = -1L
     private val directory = File(context.cacheDir, "nexus-clipboard")
+    /** When this app last wrote the clipboard itself: that write is refused to its own listener too, and is no copy. */
+    private var lastApplied = 0L
+    private val logWatcher = ClipboardLogWatcher(context, ::copiedInBackground)
 
     private val images = ClipboardImages(
         send = { message -> target?.takeIf { it == allowedPeer() && it.images }?.let { send(it.id, message) } == true },
@@ -67,7 +72,23 @@ class ClipboardSync(
 
     fun setFocus(value: Boolean) {
         focused = value
-        if (value) observe()
+        if (value) {
+            // Android 13+ only lets the log be opened while the app is on screen.
+            if (allowedPeer() != null) logWatcher.ensureRunning()
+            observe()
+        }
+    }
+
+    /** Called by the invisible window once it has focus: read the copy the log just reported. */
+    fun peek() = observe(force = true)
+
+    private fun copiedInBackground() {
+        if (focused || keyboardSelected.value || allowedPeer() == null) return
+        if (SystemClock.elapsedRealtime() - lastApplied < 1_500) return
+        runCatching {
+            context.startActivity(Intent(context, com.nexus.mastersync.ClipboardPeekActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
     }
 
     fun refreshKeyboard() {
@@ -78,6 +99,7 @@ class ClipboardSync(
     fun targetChanged() {
         // The Nexus window can gain focus before the Mac announces its permissions.
         if (refreshTarget() && focused) observe()
+        if (allowedPeer() == null) logWatcher.stop() else if (focused) logWatcher.ensureRunning()
     }
 
     private fun refreshTarget(): Boolean {
@@ -105,9 +127,9 @@ class ClipboardSync(
         } else if (active.images) images.receive(message)
     }
 
-    private fun observe() {
+    private fun observe(force: Boolean = false) {
         val peer = allowedPeer() ?: return
-        if (!focused && !keyboardSelected.value) return
+        if (!force && !focused && !keyboardSelected.value) return
         refreshTarget()
         val clip = runCatching { manager.primaryClip }.getOrNull() ?: return
         val description = clip.description
@@ -185,6 +207,7 @@ class ClipboardSync(
     private fun apply(clip: ClipData, received: Received): Boolean = runCatching {
         // Metadata follows the system clipboard event and blocks an echo to the remote peer.
         clip.description.extras = PersistableBundle().apply { putBoolean(REMOTE_MARKER, true) }
+        lastApplied = SystemClock.elapsedRealtime()
         manager.setPrimaryClip(clip)
         mutableReceived.value = received
         true
