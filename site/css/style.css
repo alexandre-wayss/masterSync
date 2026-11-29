@@ -198,6 +198,10 @@ h1, h2, h3, p { margin: 0; }
 .dl-card h3 { font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
 .dl-card p { color: var(--muted); }
 .dl-card .btn { align-self: flex-start; min-height: 46px; padding: 0 24px; }
+.dl-notice { padding: 16px 18px; border-radius: 18px; background: var(--accent-surface); border: 1px solid var(--edge); display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
+.dl-notice strong { color: var(--ink); }
+.dl-notice p { color: var(--muted); }
+.dl-notice a { color: var(--accent); font-weight: 600; align-self: flex-start; }
 footer.foot { border-top: 1px solid var(--line); }
 footer.foot div { max-width: 1100px; margin: 0 auto; padding: 28px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; color: var(--faint); font-size: 14px; }
 footer.foot img { width: 22px; height: 22px; }

@@ -221,7 +221,7 @@ jobs:
 
           ### Android (10+)
           - **Edição Direta** (\`MasterSync-Android-Direto*.apk\`): recomendada para instalação direta sem avisos extras do Play Protect (não inclui espelhamento de notificações/mídia de outros apps).
-          - **Edição Completa** (\`MasterSync-Android-Completo*.apk\`): inclui espelhamento de notificações e controles do Mini Player.
+          - **Edição Completa** (\`MasterSync-Android-Completo*.apk\`): inclui notificações, SMS, códigos 2FA e o Mini Player. O Google Play Protect bloqueia a instalação dela pelo navegador; instale e atualize pelo USB com \`adb install -r\` (veja o README).
           - _Nota:_ ${android_note}
 
           ### Integridade
