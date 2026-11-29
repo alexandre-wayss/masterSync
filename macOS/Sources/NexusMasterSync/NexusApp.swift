@@ -7,6 +7,8 @@ struct NexusApp: App {
     @StateObject private var model = NexusModel()
     @Environment(\.openWindow) private var openWindow
 
+    init() { DockPresenceController.shared.start() }
+
     private var preferredScheme: ColorScheme? {
         switch model.theme {
         case "dark": .dark
@@ -83,6 +85,7 @@ struct NexusApp: App {
     }
 
     private func showWindow() {
+        DockPresenceController.shared.showDockIcon()
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
     }
