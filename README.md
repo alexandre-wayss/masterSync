@@ -51,13 +51,27 @@ Cada atualização da branch `main` gera uma versão pronta na página de [Relea
 |---|---|
 | `MasterSync-macOS.dmg` | Mac: abra e arraste **Nexus masterSync** para **Aplicativos** |
 | `MasterSync-macOS.zip` | Mac: o mesmo app, em arquivo compactado |
-| `MasterSync-Android-Completo-debug.apk` | Android, edição completa (notificações, SMS, códigos 2FA) |
-| `MasterSync-Android-Direto-debug.apk` | Android, edição direta (sem as permissões sensíveis) |
+| `MasterSync-Android-Direto-debug.apk` | **Android, recomendado:** edição direta, instala pelo navegador |
+| `MasterSync-Android-Completo-debug.apk` | Android, edição completa (notificações, SMS, códigos 2FA): instale pelo USB, veja abaixo |
 | `SHA256SUMS.txt` | Hashes para conferir os arquivos baixados |
 
 **Mac.** O app usa assinatura local. Na primeira vez, se o macOS avisar que não pôde verificar o app, clique com o botão direito no app e escolha **Abrir** (ou libere em **Ajustes do Sistema → Privacidade e Segurança**).
 
-**Android.** Permita a instalação de apps do navegador ou do gerenciador de arquivos quando o Android pedir. Os APKs da página de Releases saem em **modo debug**, assinados com uma chave que muda a cada versão: para trocar por uma versão mais nova é preciso **desinstalar a anterior** antes. As duas edições instalam como apps separados e podem coexistir.
+**Android.** Baixe a edição **Direta** e permita a instalação de apps do navegador ou do gerenciador de arquivos quando o Android pedir. Os APKs da página de Releases saem em **modo debug**, assinados com uma chave que muda a cada versão: para trocar por uma versão mais nova é preciso **desinstalar a anterior** antes. As duas edições instalam como apps separados e podem coexistir.
+
+### Instalar a edição completa pelo USB
+
+> **Para todos os recursos (notificações, SMS, códigos 2FA, player e Não perturbe), instale e atualize o app Completo pelo USB.** O Google Play Protect bloqueia a instalação dele pelo navegador ou pelo WhatsApp ("O app foi bloqueado para proteger seu dispositivo", sem opção de continuar), porque ele pede acesso a notificações e SMS. Instalado pelo computador, esse bloqueio não acontece.
+
+1. No celular, ative as **Opções do desenvolvedor** (Configurações → Sobre o telefone → Informações do software → toque 7 vezes em **Número de compilação**) e ligue a **Depuração USB**.
+2. Conecte o celular ao Mac pelo cabo e toque em **Permitir depuração USB** (marque **Sempre permitir neste computador**).
+3. Baixe o `MasterSync-Android-Completo-debug.apk` e, no Terminal do Mac:
+
+```bash
+adb install -r ~/Downloads/MasterSync-Android-Completo-debug.apk
+```
+
+Repita o passo 3 a cada versão nova. Se você já tinha a edição Direta, as duas convivem como apps separados. Enquanto os APKs saírem em modo debug, trocar uma versão por outra pode exigir desinstalar a anterior.
 
 ## Primeiros passos
 
