@@ -43,4 +43,23 @@ object RequestNotifications {
             .setContentText("Toque para aceitar ou recusar no Nexus.").setContentIntent(pending)
             .setAutoCancel(true).build())
     }
+
+    private const val CHAT_ID = 1006
+
+    /** A new message arrived in the Conversa chat from the Mac; taps open the chat. */
+    fun notifyChat(context: Context, from: String, text: String) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("chat", "Mensagens", NotificationManager.IMPORTANCE_HIGH))
+        val pending = PendingIntent.getActivity(context, 18, Intent(context, MainActivity::class.java)
+            .putExtra("open-share", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        manager.notify(CHAT_ID, Notification.Builder(context, "chat")
+            .setSmallIcon(R.drawable.ic_nexus).setContentTitle(from).setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setCategory(Notification.CATEGORY_MESSAGE).setContentIntent(pending)
+            .setAutoCancel(true).build())
+    }
+
+    fun clearChat(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(CHAT_ID)
+    }
 }

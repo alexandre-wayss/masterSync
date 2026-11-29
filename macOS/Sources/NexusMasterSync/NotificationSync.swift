@@ -70,6 +70,8 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
             UNNotificationCategory(identifier: "nexus.reply", actions: [reply, dismiss],
                                    intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: "nexus.notice", actions: [dismiss],
+                                   intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: "nexus.chat", actions: [reply],
                                    intentIdentifiers: [], options: [])
         ])
     }
@@ -94,6 +96,43 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         content.body = detail
         content.threadIdentifier = "mastersync.battery"
         center.add(UNNotificationRequest(identifier: "battery." + peer, content: content, trigger: nil))
+    }
+
+    /// The group of the custom banners that carry a chat message rather than a phone notification.
+    static let chatGroup = "mastersync.chat"
+
+    /// Called when the person answers a chat banner (peer, text) or clicks it (peer, nil).
+    var chatAction: ((String, String?) -> Void)?
+
+    /// A new message arrived in the Conversa chat from the phone: show it as a macOS banner.
+    func postChatMessage(id: String, from name: String, text: String, peer: String) {
+        guard !quiet else { return }
+        if style == .custom {
+            // The same banner as the phone's notifications: clicking it opens the chat, Reply answers in it.
+            showCustomBanner?(Notice(id: "chat." + peer + "." + id, peer: peer, remoteID: id, app: "Conversa",
+                                     group: Self.chatGroup, title: name, body: text, date: .now,
+                                     canReply: true, canDismiss: false, icon: nil))
+            return
+        }
+        guard let center else { return }
+        let content = UNMutableNotificationContent()
+        content.title = name
+        content.body = text
+        content.sound = .default
+        content.threadIdentifier = "mastersync.chat." + peer
+        content.categoryIdentifier = "nexus.chat"
+        content.userInfo = ["chatPeer": peer]
+        center.add(UNNotificationRequest(identifier: "chat." + peer + "." + id, content: content, trigger: nil))
+    }
+
+    /// The chat with this phone is on screen: its banners are no longer needed.
+    func clearChatMessages(peer: String) {
+        guard let center else { return }
+        let prefix = "chat." + peer + "."
+        center.getDeliveredNotifications { delivered in
+            let ids = delivered.map(\.request.identifier).filter { $0.hasPrefix(prefix) }
+            if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+        }
     }
 
     func handle(_ message: Message, peer: String) {
@@ -128,8 +167,10 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
             }
             hidden[id] = nil
         }
-        let change = notices.first(where: { $0.id == id }).map {
-            $0.title != entry.title || $0.body != entry.body
+        let existing = notices.first(where: { $0.id == id })
+        // An update the phone app itself shows without a new alert (the charging % going up) stays quiet here too.
+        let change = existing.map {
+            message.quietUpdate != true && ($0.title != entry.title || $0.body != entry.body)
         } ?? true
         notices.removeAll { $0.id == id }
         notices.append(entry)
@@ -287,7 +328,13 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         let id = response.notification.request.identifier
         let action = response.actionIdentifier
         let text = (response as? UNTextInputNotificationResponse)?.userText
+        let chatPeer = response.notification.request.content.userInfo["chatPeer"] as? String
         await MainActor.run {
+            if let chatPeer {
+                if action == "reply" { if let text { chatAction?(chatPeer, text) } }
+                else if action == UNNotificationDefaultActionIdentifier { chatAction?(chatPeer, nil) }
+                return
+            }
             guard let entry = notices.first(where: { $0.id == id }) else { return }
             if action == "reply", let text { reply(to: entry, text: text) }
             if action == "dismiss" { dismiss(entry) }

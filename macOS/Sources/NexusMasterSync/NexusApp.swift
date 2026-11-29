@@ -82,6 +82,7 @@ struct NexusApp: App {
             }
         }
         .menuBarExtraStyle(.window)
+        .onChange(of: model.showMainRequest) { _, _ in showWindow() }
     }
 
     private func showWindow() {
