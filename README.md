@@ -51,13 +51,13 @@ Cada atualização da branch `main` gera uma versão pronta na página de [Relea
 |---|---|
 | `MasterSync-macOS.dmg` | Mac: abra e arraste **Nexus masterSync** para **Aplicativos** |
 | `MasterSync-macOS.zip` | Mac: o mesmo app, em arquivo compactado |
-| `MasterSync-Android-Direto-debug.apk` | **Android, recomendado:** edição direta, instala pelo navegador |
-| `MasterSync-Android-Completo-debug.apk` | Android, edição completa (notificações, SMS, códigos 2FA): instale pelo USB, veja abaixo |
+| `MasterSync-Android-Direto.apk` | **Android, recomendado:** edição direta, instala pelo navegador |
+| `MasterSync-Android-Completo.apk` | Android, edição completa (notificações, SMS, códigos 2FA): instale pelo USB, veja abaixo |
 | `SHA256SUMS.txt` | Hashes para conferir os arquivos baixados |
 
 **Mac.** O app usa assinatura local. Na primeira vez, se o macOS avisar que não pôde verificar o app, clique com o botão direito no app e escolha **Abrir** (ou libere em **Ajustes do Sistema → Privacidade e Segurança**).
 
-**Android.** Baixe a edição **Direta** e permita a instalação de apps do navegador ou do gerenciador de arquivos quando o Android pedir. Os APKs da página de Releases saem em **modo debug**, assinados com uma chave que muda a cada versão: para trocar por uma versão mais nova é preciso **desinstalar a anterior** antes. As duas edições instalam como apps separados e podem coexistir.
+**Android.** Baixe a edição **Direta** e permita a instalação de apps do navegador ou do gerenciador de arquivos quando o Android pedir. Os APKs são assinados sempre com a mesma chave, então cada versão nova atualiza por cima da anterior, sem apagar os dados. As duas edições instalam como apps separados e podem coexistir.
 
 ### Instalar a edição completa pelo USB
 
@@ -65,13 +65,13 @@ Cada atualização da branch `main` gera uma versão pronta na página de [Relea
 
 1. No celular, ative as **Opções do desenvolvedor** (Configurações → Sobre o telefone → Informações do software → toque 7 vezes em **Número de compilação**) e ligue a **Depuração USB**.
 2. Conecte o celular ao Mac pelo cabo e toque em **Permitir depuração USB** (marque **Sempre permitir neste computador**).
-3. Baixe o `MasterSync-Android-Completo-debug.apk` e, no Terminal do Mac:
+3. No app do Mac, abra **Dispositivos → App do celular → Instalar ou atualizar o app completo**. Ele baixa a versão mais recente, confere o arquivo e instala pelo cabo. Se preferir o Terminal, baixe o `MasterSync-Android-Completo.apk` e rode:
 
 ```bash
-adb install -r ~/Downloads/MasterSync-Android-Completo-debug.apk
+adb install -r ~/Downloads/MasterSync-Android-Completo.apk
 ```
 
-Repita o passo 3 a cada versão nova. Se você já tinha a edição Direta, as duas convivem como apps separados. Enquanto os APKs saírem em modo debug, trocar uma versão por outra pode exigir desinstalar a anterior.
+Repita o passo 3 a cada versão nova: ela atualiza por cima, sem apagar os dados. Se você já tinha a edição Direta, as duas convivem como apps separados, e o Mac oferece remover a Direta depois de instalar a Completa. Apps instalados antes da chave fixa (as versões "-debug") precisam ser trocados uma última vez, o que apaga os dados do app.
 
 ## Primeiros passos
 
@@ -213,7 +213,6 @@ Detalhes em [permissões e distribuição](docs/PERMISSOES-E-DISTRIBUICAO.md) e 
 - **Ícone do aviso do macOS:** o ícone pequeno do canto é sempre o do masterSync; o do app do celular aparece como imagem ao lado. O estilo **Personalizado** mostra o ícone do app do celular em destaque.
 - Remetentes com nome (como "NUBANK") podem ser lidos, mas não respondidos por SMS.
 - O app do Mac usa assinatura local; a notarização da Apple não está configurada.
-- Os APKs das Releases saem em modo debug enquanto a chave de assinatura não estiver cadastrada no repositório.
 
 ## Perguntas frequentes
 

@@ -379,6 +379,24 @@ final class ADBClipboardSession: @unchecked Sendable {
         return ADBAddress.usbSerials(from: String(decoding: output.0, as: UTF8.self)).first { $0 == id }
     }
 
+    /// `adb devices` as text.
+    func devicesOutput() throws -> String { String(decoding: try capture(["devices"]).0, as: UTF8.self) }
+
+    func install(serial: String, apk: URL) throws -> AndroidAppInstaller.Outcome {
+        let result = try capture(["-s", serial, "install", "-r", apk.path], diagnostics: true)
+        return AndroidAppInstaller.outcome(fromInstallOutput: String(decoding: result.0, as: UTF8.self))
+    }
+
+    /// Removes [package] from the phone (with its data). Only the two masterSync packages are accepted.
+    func uninstall(serial: String, package: String) throws -> Bool {
+        guard [AndroidAppInstaller.completePackage, AndroidAppInstaller.directPackage].contains(package) else { return false }
+        let direct = try capture(["-s", serial, "uninstall", package], diagnostics: true)
+        if String(decoding: direct.0, as: UTF8.self).contains("Success") { return true }
+        // Phones with a second profile (Samsung's Secure Folder) refuse the plain form: remove it from the main user.
+        let fallback = try capture(["-s", serial, "shell", "pm", "uninstall", "--user", "0", package], diagnostics: true)
+        return String(decoding: fallback.0, as: UTF8.self).contains("Success")
+    }
+
     /// Makes the phone listen for ADB on [port] over the network again (it stops after a reboot).
     func enableTCPIP(serial: String, port: Int) throws {
         guard let arguments = Self.tcpipArguments(serial: serial, port: port) else { throw NexusError.invalidFrame }
