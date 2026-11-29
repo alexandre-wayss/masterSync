@@ -112,6 +112,28 @@ final class ADBClipboard: ObservableObject {
         }
     }
 
+    /// The cable route: no code and no port to type. Calls [then] with the phone's network address once ADB listens there.
+    func prepareOverCable(fallbackHost: String?, then: @escaping (ADBWirelessDevice) -> Void) {
+        guard !checkingWireless else { return }
+        wirelessVerified = false
+        wirelessSetupError = nil
+        guard let adb = Self.adbPath else {
+            wirelessSetupError = "Instale o ADB no Mac e tente novamente."
+            return
+        }
+        checkingWireless = true
+        Task {
+            do {
+                let device = try await Task.detached { try await ADBClipboardSession(adb: adb).prepareOverCable(fallbackHost: fallbackHost) }.value
+                checkingWireless = false
+                then(device)
+            } catch {
+                checkingWireless = false
+                wirelessSetupError = error.localizedDescription
+            }
+        }
+    }
+
     static var adbExecutable: String? { adbPath }
 
     private static var adbPath: String? {
@@ -362,6 +384,29 @@ final class ADBClipboardSession: @unchecked Sendable {
         guard let arguments = Self.tcpipArguments(serial: serial, port: port) else { throw NexusError.invalidFrame }
         let result = try capture(arguments)
         guard result.1 == 0 else { throw NexusError.transfer("O Android não aceitou reativar o ADB pelo cabo.") }
+    }
+
+    /// Moves a phone that is on the cable to ADB over Wi-Fi and returns where to reach it. [fallbackHost] is the address the
+    /// phone connects to the Mac from, used only if the phone does not say its own.
+    func prepareOverCable(fallbackHost: String?) async throws -> ADBWirelessDevice {
+        let listed = try capture(["devices"])
+        let serial: String
+        switch ADBCableSetup.plan(devicesOutput: String(decoding: listed.0, as: UTF8.self)) {
+        case .ready(let found): serial = found
+        case .noPhone: throw NexusError.transfer("Conecte o celular por cabo USB e aceite a depuração no Android.")
+        case .severalPhones: throw NexusError.transfer("Há mais de um celular no cabo. Deixe só um conectado.")
+        case .needsAuthorization(let message): throw NexusError.transfer(message)
+        }
+        let reported = try? runShell(serial: serial, command: "ip -f inet addr show wlan0")
+        let host = reported.flatMap(ADBCableSetup.wifiHost(fromIPOutput:))
+            ?? (ADBCableSetup.isUsableHost(fallbackHost) ? fallbackHost : nil)
+        guard let host else {
+            throw NexusError.transfer("Não achei o endereço Wi-Fi do celular. Conecte-o ao mesmo Wi-Fi do Mac.")
+        }
+        try enableTCPIP(serial: serial, port: ADBCableSetup.port)
+        // The phone restarts its ADB: give it a moment before connecting.
+        try await Task.sleep(for: .seconds(3))
+        return ADBWirelessDevice(address: ADBCableSetup.address(host: host), service: nil, deviceID: nil)
     }
 
     func usbSerial() throws -> String {

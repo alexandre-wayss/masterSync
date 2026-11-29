@@ -13,7 +13,7 @@ enum ADBAddress {
     }
 
     /// Loopback, link-local and "any" are never where a phone's ADB answers.
-    private nonisolated static func isReachableTarget(_ address: IPv4Address) -> Bool {
+    fileprivate nonisolated static func isReachableTarget(_ address: IPv4Address) -> Bool {
         let bytes = Array(address.rawValue)
         return !(bytes[0] == 127 || bytes[0] == 0 || (bytes[0] == 169 && bytes[1] == 254))
     }
@@ -38,6 +38,50 @@ enum ADBAddress {
             return String(fields[0])
         }
     }
+}
+
+/// Connecting a phone over a cable first, then moving ADB to the network: no pairing code, no port to type.
+enum ADBCableSetup {
+    enum Plan: Equatable {
+        case ready(serial: String)
+        case noPhone
+        case needsAuthorization(message: String)
+        case severalPhones
+    }
+
+    nonisolated static let port = 5555
+
+    nonisolated static func plan(devicesOutput: String) -> Plan {
+        let cable = devicesOutput.split(whereSeparator: \.isNewline).compactMap { line -> (String, String)? in
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            guard fields.count >= 2, !fields[0].contains(":"), fields[0] != "List" else { return nil }
+            return (String(fields[0]), String(fields[1]))
+        }
+        let ready = cable.filter { $0.1 == "device" }
+        if ready.count > 1 { return .severalPhones }
+        if let only = ready.first { return .ready(serial: only.0) }
+        if cable.contains(where: { $0.1 == "unauthorized" }) {
+            return .needsAuthorization(message: "Olhe a tela do celular e toque em Permitir depuração USB (marque Sempre permitir neste computador). Depois tente de novo.")
+        }
+        return .noPhone
+    }
+
+    /// The first usable IPv4 address in the output of `ip -f inet addr show wlan0`.
+    nonisolated static func wifiHost(fromIPOutput output: String) -> String? {
+        for line in output.split(whereSeparator: \.isNewline) {
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            guard let index = fields.firstIndex(of: "inet"), fields.indices.contains(index + 1) else { continue }
+            let host = String(fields[index + 1].split(separator: "/").first ?? "")
+            if let parsed = IPv4Address(host), ADBAddress.isReachableTarget(parsed) { return host }
+        }
+        return nil
+    }
+
+    nonisolated static func isUsableHost(_ host: String?) -> Bool {
+        host.flatMap(IPv4Address.init).map(ADBAddress.isReachableTarget) ?? false
+    }
+
+    nonisolated static func address(host: String) -> String { "\(host):\(port)" }
 }
 
 /// What to do after the Wi-Fi ADB connection to a known phone failed [failures] times in a row.
