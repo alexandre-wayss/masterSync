@@ -178,7 +178,13 @@ struct Dashboard: View {
             }
         }
         .sheet(isPresented: $wirelessClipboardSetup) {
-            WirelessClipboardSetup(device: model.adbClipboard.wirelessDevice) { device, pairing in
+            WirelessClipboardSetup(device: model.adbClipboard.wirelessDevice, overCable: {
+                model.adbClipboard.prepareOverCable(fallbackHost: nil) { device in
+                    model.adbClipboard.stop()
+                    model.adbClipboard.startWiFi(device: device)
+                }
+                wirelessClipboardSetup = false
+            }) { device, pairing in
                 // A session stuck reconnecting to an old address would make the new setup a no-op.
                 model.adbClipboard.stop()
                 model.adbClipboard.startWiFi(device: device, pairing: pairing)
@@ -1526,7 +1532,9 @@ struct Dashboard: View {
                 }
                 if let feedback = screen.feedback { Text(feedback).foregroundStyle(palette.muted) }
             } else if screen.adbInstalled && !installingWiFiTools {
-                WirelessClipboardSetup(device: device, guided: true, busy: adb.checkingWireless) {
+                WirelessClipboardSetup(device: device, guided: true, busy: adb.checkingWireless, overCable: {
+                    if let guidePeer { model.configureWirelessControlOverCable(peer: guidePeer) }
+                }) {
                     if let guidePeer { model.configureWirelessControl($0, pairing: $1, peer: guidePeer) }
                 }
                 if adb.checkingWireless { ProgressView("Testando depuração sem fio…").controlSize(.small) }

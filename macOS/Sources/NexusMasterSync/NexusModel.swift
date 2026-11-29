@@ -422,6 +422,13 @@ final class NexusModel: ObservableObject {
         return device
     }
 
+    /// Connects the phone's ADB over Wi-Fi using the cable, then verifies it is the selected phone (no pairing code).
+    func configureWirelessControlOverCable(peer: String) {
+        adbClipboard.prepareOverCable(fallbackHost: server?.host(of: peer)) { [weak self] device in
+            self?.configureWirelessControl(device, pairing: nil, peer: peer)
+        }
+    }
+
     func configureWirelessControl(_ device: ADBWirelessDevice, pairing: ADBPairing?, peer: String) {
         adbClipboard.configureWireless(device, pairing: pairing, peer: peer) { [weak self] session, serial, peer in
             guard let self, self.online.contains(peer), self.permissions[peer]?.adbProof == true else {

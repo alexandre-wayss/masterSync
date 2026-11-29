@@ -29,18 +29,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.mastersync.ui.theme.LocalNexusColors
 
-val PanelShape = RoundedCornerShape(19.dp)
+val PanelShape = RoundedCornerShape(22.dp)
 
 @Composable
 fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, prominent: Boolean = false,
          enabled: Boolean = true, selected: Boolean = false) {
     val c = LocalNexusColors.current
     val filled = prominent || selected
-    Button(onClick = onClick, enabled = enabled, shape = CircleShape, modifier = modifier.defaultMinSize(minHeight = 40.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    Button(onClick = onClick, enabled = enabled, shape = CircleShape, modifier = modifier.defaultMinSize(minHeight = 44.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        border = if (filled) null else BorderStroke(1.dp, c.border),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (filled) c.accent else c.control, contentColor = if (filled) c.accentInk else c.ink,
-            disabledContainerColor = (if (filled) c.accent else c.control).copy(alpha = 0.45f),
+            containerColor = if (filled) c.fill else c.control, contentColor = if (filled) c.accentInk else c.ink,
+            disabledContainerColor = (if (filled) c.fill else c.control).copy(alpha = 0.45f),
             disabledContentColor = (if (filled) c.accentInk else c.ink).copy(alpha = 0.6f)
         ), elevation = null) {
         Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
@@ -51,8 +52,8 @@ fun Pill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, promi
 fun NexusPanel(modifier: Modifier = Modifier, highlighted: Boolean = false, onClick: (() -> Unit)? = null,
                content: @Composable ColumnScope.() -> Unit) {
     val c = LocalNexusColors.current
-    val color = if (highlighted) c.accentSurface else c.surface
-    val border = BorderStroke(1.dp, if (highlighted) c.accent.copy(alpha = 0.5f) else c.border.copy(alpha = 0.65f))
+    val color = if (highlighted) c.accentSurface else c.panel
+    val border = BorderStroke(1.dp, if (highlighted) c.accent.copy(alpha = 0.42f) else c.border)
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
@@ -71,13 +72,13 @@ enum class ChipTone { Ok, Warn, Off }
 fun StatusChip(text: String, tone: ChipTone) {
     val c = LocalNexusColors.current
     val (fg, bg) = when (tone) {
-        ChipTone.Ok -> c.connected to c.connected.copy(alpha = 0.16f)
-        ChipTone.Warn -> c.accent to c.accentSurface
+        ChipTone.Ok -> c.accent to c.accentSurface
+        ChipTone.Warn -> c.secondary to c.secondarySurface
         ChipTone.Off -> c.muted to c.control
     }
     Surface(shape = CircleShape, color = bg, contentColor = fg) {
-        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 12.sp,
-            fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -92,7 +93,7 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subt
             if (subtitle != null) Muted(subtitle)
         }
         Switch(checked, onChange, enabled = enabled, colors = SwitchDefaults.colors(
-            checkedTrackColor = c.accent, checkedThumbColor = c.accentInk,
+            checkedTrackColor = c.fill, checkedThumbColor = c.accentInk,
             uncheckedTrackColor = c.control, uncheckedThumbColor = c.muted, uncheckedBorderColor = c.border))
     }
 }
@@ -114,8 +115,8 @@ fun Banner(text: String, action: String?, onAction: () -> Unit) {
 
 @Composable
 fun SectionLabel(text: String) {
-    Text(text.uppercase(), color = LocalNexusColors.current.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
+    Text(text.uppercase(), color = LocalNexusColors.current.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
 }
 
 @Composable

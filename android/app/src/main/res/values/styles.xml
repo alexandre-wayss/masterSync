@@ -3,7 +3,7 @@
     <string name="app_name">Nexus masterSync</string>
     <style name="Theme.Nexus" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#454EC4</item>
+        <item name="android:colorAccent">#0BC18D</item>
     </style>
     <style name="Theme.Nexus.Invisible" parent="android:style/Theme.Translucent.NoTitleBar"/>
 </resources>

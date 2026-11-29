@@ -16,13 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,6 +54,8 @@ import com.nexus.mastersync.ui.features.FeatureId
 import com.nexus.mastersync.ui.features.buildFeatures
 import com.nexus.mastersync.ui.features.rememberSystemAccess
 import com.nexus.mastersync.ui.home.HomeScreen
+import com.nexus.mastersync.ui.home.QuickActions
+import androidx.compose.foundation.Image
 import com.nexus.mastersync.ui.sheet.FeatureSheet
 import com.nexus.mastersync.ui.onboarding.Onboarding
 import com.nexus.mastersync.ui.onboarding.OnboardingPage
@@ -133,23 +130,22 @@ fun NexusScreen(
                     TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
                         titleContentColor = c.ink), title = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(shape = RoundedCornerShape(10.dp), color = c.accentSurface) {
-                                Icon(painterResource(R.drawable.ic_nexus), null, Modifier.padding(7.dp).size(20.dp), tint = c.accent)
-                            }
+                            Image(painterResource(R.drawable.mastersync_logo), contentDescription = null,
+                                modifier = Modifier.size(40.dp))
                             Text(if (tab == Tab.Home) "MasterSync" else tab.label,
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         }
                     })
                 },
                 bottomBar = {
-                    NavigationBar(containerColor = c.surface) {
+                    NavigationBar(containerColor = c.canvas.copy(alpha = 0.78f), tonalElevation = 0.dp) {
                         Tab.entries.forEach { item ->
                             NavigationBarItem(selected = tab == item, onClick = { navigate(item) }, icon = {
-                                Icon(when (item) {
-                                    Tab.Home -> Icons.Default.Home
-                                    Tab.Conversation -> Icons.Default.Email
-                                    Tab.Connection -> Icons.Default.Settings
-                                }, contentDescription = null)
+                                Icon(painterResource(when (item) {
+                                    Tab.Home -> R.drawable.ic_tab_home
+                                    Tab.Conversation -> R.drawable.ic_tab_chat
+                                    Tab.Connection -> R.drawable.ic_tab_connection
+                                }), contentDescription = null)
                             }, label = { Text(item.label) }, colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = c.accent, selectedTextColor = c.accent, indicatorColor = c.accentSurface,
                                 unselectedIconColor = c.muted, unselectedTextColor = c.muted))
@@ -163,7 +159,9 @@ fun NexusScreen(
                     if (message.isNotBlank()) Banner(message, "Fechar") { nexus.note("") }
                     when (tab) {
                         Tab.Home -> Scrolling {
-                            HomeScreen(status, background, features, setOpenFeature, { navigate(Tab.Connection) }, actions.readQr)
+                            HomeScreen(status, background, features, setOpenFeature, { navigate(Tab.Connection) }, actions.readQr,
+                                QuickActions(sendFile = actions.chooseFile, openConversation = { navigate(Tab.Conversation) },
+                                    scan = actions.scan))
                         }
                         Tab.Conversation -> Box(Modifier.weight(1f).imePadding()) {
                             ConversationScreen(nexus, actions, shared, clearShared, sharedText, clearSharedText,
