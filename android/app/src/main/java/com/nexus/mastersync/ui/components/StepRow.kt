@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,11 +32,11 @@ fun StepRow(index: Int, requirement: Requirement, onAction: (StepAction) -> Unit
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val (mark, fg, bg, border) = when (requirement.state) {
-            StepState.Done -> Quad("✓", c.accentInk, c.connected, null)
-            StepState.Pending -> Quad("$index", c.accent, c.surface, BorderStroke(2.dp, c.accent))
+            StepState.Done -> Quad("✓", c.accent, c.accentSurface, null)
+            StepState.Pending -> Quad("$index", c.secondary, Color.Transparent, BorderStroke(1.5.dp, c.secondary))
             StepState.AwaitingMac -> Quad("$index", c.muted, c.control, null)
         }
-        Surface(shape = CircleShape, color = bg, contentColor = fg, border = border, modifier = Modifier.size(24.dp)
+        Surface(shape = CircleShape, color = bg, contentColor = fg, border = border, modifier = Modifier.size(28.dp)
             .semantics { contentDescription = when (requirement.state) {
                 StepState.Done -> "Feito"; StepState.Pending -> "Pendente"; StepState.AwaitingMac -> "Aguardando o Mac" } }) {
             Box(contentAlignment = Alignment.Center) { Text(mark, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
