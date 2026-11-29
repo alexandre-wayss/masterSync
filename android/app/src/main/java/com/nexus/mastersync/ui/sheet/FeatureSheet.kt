@@ -77,7 +77,7 @@ fun FeatureSheet(feature: Feature, nexus: NexusController, actions: NexusActions
         StepAction.ToggleBackground -> actions.toggleBackground()
         StepAction.EnableFiles -> nexus.update(options.copy(files = true))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = c.canvas, contentColor = c.ink) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = c.surface, contentColor = c.ink) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (subpage) {
@@ -100,7 +100,7 @@ fun FeatureSheet(feature: Feature, nexus: NexusController, actions: NexusActions
                             Muted(feature.summary)
                         }
                         Switch(feature.enabled, { setFeatureEnabled(feature.id, it, nexus, options, actions) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.accentInk,
+                            colors = SwitchDefaults.colors(checkedTrackColor = c.fill, checkedThumbColor = c.accentInk,
                                 uncheckedTrackColor = c.control, uncheckedThumbColor = c.muted, uncheckedBorderColor = c.border),
                             modifier = Modifier.semantics { contentDescription = "Ligar ${feature.title}" })
                     }

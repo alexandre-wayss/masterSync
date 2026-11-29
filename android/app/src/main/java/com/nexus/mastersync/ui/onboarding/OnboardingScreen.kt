@@ -23,6 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import com.nexus.mastersync.R
+import com.nexus.mastersync.ui.theme.NexusBackdrop
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nexus.mastersync.NexusController
@@ -58,13 +63,14 @@ fun OnboardingScreen(
     LaunchedEffect(connected, page) {
         if (connected && page == OnboardingPage.Pair) setPage(OnboardingPage.Features)
     }
-    Box(Modifier.fillMaxSize().background(c.canvas).safeDrawingPadding()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp)) {
+    Box(Modifier.fillMaxSize()) {
+        NexusBackdrop()
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 22.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     OnboardingPage.entries.forEach {
                         Box(Modifier.height(6.dp).width(if (it == page) 22.dp else 8.dp)
-                            .background(if (it.ordinal <= page.ordinal) c.accent else c.control, CircleShape))
+                            .background(if (it.ordinal <= page.ordinal) c.fill else c.control, CircleShape))
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -73,7 +79,11 @@ fun OnboardingScreen(
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(page.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (page == OnboardingPage.Welcome) {
+                    Image(painterResource(R.drawable.mastersync_logo), contentDescription = "Logo do MasterSync",
+                        modifier = Modifier.size(148.dp).align(Alignment.CenterHorizontally))
+                }
+                Text(page.title, color = c.ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text(page.body, color = c.muted, style = MaterialTheme.typography.bodyLarge)
                 when (page) {
                     OnboardingPage.Welcome -> NexusPanel {
