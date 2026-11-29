@@ -92,6 +92,7 @@ struct MenuBarPanel: View {
             tile("cast", "Espelhar", model.screen.sharing ? "Ao vivo" : "Abre a janela", on: model.screen.sharing, enabled: model.screen.sharing || model.canMirror) {
                 if model.screen.sharing { model.screen.end() } else {
                     model.requestMirror()
+                    DockPresenceController.shared.showDockIcon()
                     openWindow(id: "mirror")
                     NSApp.activate(ignoringOtherApps: true)
                 }
