@@ -233,6 +233,10 @@ jobs:
               gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" -F force=true || true
             fi
             gh release edit "$TAG" --title "$TITLE" --notes-file release-notes.md
+            # Remove files this build no longer makes (like the old -debug APKs), so the page never offers a stale one.
+            for old in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
+              [[ -e "release-assets/$old" ]] || gh release delete-asset "$TAG" "$old" -y
+            done
             gh release upload "$TAG" release-assets/* --clobber
           else
             args=(--target "$GITHUB_SHA" --title "$TITLE" --notes-file release-notes.md)

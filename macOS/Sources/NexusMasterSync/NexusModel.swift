@@ -422,6 +422,72 @@ final class NexusModel: ObservableObject {
         return device
     }
 
+    enum AndroidInstallState: Equatable {
+        case idle
+        case working(String)
+        /// The phone has the app signed with another key: replacing it erases the app's data, so the person confirms.
+        case needsReplace
+        case done(directInstalled: Bool)
+        case failed(String)
+    }
+    @Published private(set) var androidInstall: AndroidInstallState = .idle
+
+    /// Downloads the complete Android app from the latest release and installs it over ADB (cable first, else Wi-Fi ADB).
+    func installCompleteAndroidApp(replacing: Bool = false) {
+        if case .working = androidInstall { return }
+        guard let adb = ADBClipboard.adbExecutable else {
+            androidInstall = .failed("Instale o ADB no Mac (tela Dispositivos → Configurar controle e áudio por Wi‑Fi).")
+            return
+        }
+        let wireless = wirelessControlDevice(for: selected?.id)
+        androidInstall = .working("Baixando o app da versão mais recente…")
+        Task {
+            do {
+                let apk = try await AndroidAppInstaller.downloadCompleteApp()
+                defer { try? FileManager.default.removeItem(at: apk) }
+                androidInstall = .working("Instalando no celular… desbloqueie a tela do celular.")
+                let result = try await Task.detached(priority: .userInitiated) { () -> (AndroidAppInstaller.Outcome, Bool) in
+                    let session = ADBClipboardSession(adb: adb)
+                    let serial: String
+                    if case .ready(let found) = ADBCableSetup.plan(devicesOutput: try session.devicesOutput()) {
+                        serial = found
+                    } else if let wireless {
+                        serial = try await session.wirelessSerial(for: wireless)
+                    } else {
+                        throw NexusError.transfer("Conecte o celular pelo cabo USB, com a depuração USB ligada, e tente de novo.")
+                    }
+                    if replacing { _ = try session.uninstall(serial: serial, package: AndroidAppInstaller.completePackage) }
+                    let outcome = try session.install(serial: serial, apk: apk)
+                    let packages = (try? session.runShell(serial: serial, command: "pm list packages --user 0")) ?? ""
+                    return (outcome, AndroidAppInstaller.hasDirectApp(packageList: packages))
+                }.value
+                switch result.0 {
+                case .installed: androidInstall = .done(directInstalled: result.1)
+                case .signatureMismatch: androidInstall = .needsReplace
+                case .failed(let text): androidInstall = .failed(text)
+                }
+            } catch {
+                androidInstall = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func dismissAndroidInstall() { androidInstall = .idle }
+
+    /// Removes the direct edition after the complete one is installed.
+    func removeDirectAndroidApp() {
+        guard let adb = ADBClipboard.adbExecutable else { return }
+        androidInstall = .working("Removendo o app Direto…")
+        Task {
+            let removed = await Task.detached(priority: .userInitiated) { () -> Bool in
+                let session = ADBClipboardSession(adb: adb)
+                guard case .ready(let serial) = ADBCableSetup.plan(devicesOutput: (try? session.devicesOutput()) ?? "") else { return false }
+                return (try? session.uninstall(serial: serial, package: AndroidAppInstaller.directPackage)) ?? false
+            }.value
+            androidInstall = removed ? .done(directInstalled: false) : .failed("Não consegui remover o app Direto. Remova pelo celular.")
+        }
+    }
+
     /// Connects the phone's ADB over Wi-Fi using the cable, then verifies it is the selected phone (no pairing code).
     func configureWirelessControlOverCable(peer: String) {
         adbClipboard.prepareOverCable(fallbackHost: server?.host(of: peer)) { [weak self] device in

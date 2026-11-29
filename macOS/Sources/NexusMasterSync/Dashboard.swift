@@ -902,6 +902,7 @@ struct Dashboard: View {
                     if model.connecting { ProgressView("Iniciando serviço…").controlSize(.small) }
                 }
             }
+            androidAppCard
             card("Celulares autorizados", icon: "checkmark.shield") {
                 if model.peers.isEmpty { empty("Nenhum celular autorizado.") }
                 ForEach(model.peers) { peer in
@@ -1622,6 +1623,40 @@ struct Dashboard: View {
 
     private func isScan(_ file: ReceivedFile) -> Bool {
         file.offer.isScanPage || file.offer.name.hasPrefix("Digitalização")
+    }
+
+    /// Installs or updates the complete Android app over ADB: Play Protect blocks it when installed from a browser.
+    private var androidAppCard: some View {
+        card("App do celular", icon: "arrow.down.app") {
+            Text("O app completo (notificações, SMS, códigos e player) é bloqueado pelo Google quando instalado pelo navegador. Conecte o celular pelo cabo USB, com a depuração USB ligada, e instale ou atualize por aqui.")
+                .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+            switch model.androidInstall {
+            case .idle:
+                Button("Instalar ou atualizar o app completo") { model.installCompleteAndroidApp() }
+                    .buttonStyle(NexusPillStyle(prominent: true))
+            case .working(let text):
+                ProgressView(text).controlSize(.small)
+            case .needsReplace:
+                Text("O app que está no celular foi assinado com outra chave. Para instalar este, o app atual precisa ser removido, e isso apaga os dados dele no celular (você pareia de novo com o Mac).")
+                    .foregroundStyle(palette.accent).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Substituir o app do celular", role: .destructive) { model.installCompleteAndroidApp(replacing: true) }
+                        .buttonStyle(NexusPillStyle(prominent: true))
+                    Button("Agora não") { model.dismissAndroidInstall() }.buttonStyle(NexusPillStyle(compact: true))
+                }
+            case .done(let directInstalled):
+                Label("App completo instalado no celular.", systemImage: "checkmark.circle.fill").foregroundStyle(palette.connected)
+                if directInstalled {
+                    Text("O app Direto também está no celular. Os dois funcionam, mas você só precisa de um.")
+                        .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+                    Button("Remover o app Direto") { model.removeDirectAndroidApp() }.buttonStyle(NexusPillStyle(compact: true))
+                }
+                Button("Instalar de novo") { model.installCompleteAndroidApp() }.buttonStyle(NexusPillStyle(compact: true))
+            case .failed(let text):
+                Label(text, systemImage: "exclamationmark.circle").foregroundStyle(palette.accent)
+                Button("Tentar de novo") { model.installCompleteAndroidApp() }.buttonStyle(NexusPillStyle(compact: true))
+            }
+        }
     }
 
     private func card<Content: View>(_ title: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
