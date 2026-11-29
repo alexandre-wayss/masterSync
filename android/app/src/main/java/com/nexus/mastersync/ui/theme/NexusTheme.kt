@@ -21,24 +21,31 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
-/** Same tones as NexusPalette in the macOS app (NexusAppearance.swift). */
+/**
+ * Same tones as NexusPalette in the macOS app (NexusAppearance.swift): dark glass, teal accent, blue secondary.
+ * `accent` is for text and icons; `fill` is for filled buttons and switches, with `accentInk` on top.
+ * `panel` is the translucent glass of cards; `surface` is opaque (sheets, dialogs, text fields).
+ */
 @Immutable
 data class NexusColors(
-    val canvas: Color, val surface: Color, val control: Color, val border: Color,
-    val ink: Color, val muted: Color, val accent: Color, val accentInk: Color,
-    val accentSurface: Color, val connected: Color, val dark: Boolean
+    val canvas: Color, val surface: Color, val panel: Color, val control: Color, val border: Color,
+    val ink: Color, val muted: Color, val accent: Color, val fill: Color, val accentInk: Color,
+    val accentSurface: Color, val connected: Color, val secondary: Color, val secondarySurface: Color,
+    val dark: Boolean
 )
 
 val LightNexusColors = NexusColors(
-    canvas = Color(0xFFF5EEE6), surface = Color(0xFFFFF9F2), control = Color(0xFFECE0D3), border = Color(0xFFDED0C2),
-    ink = Color(0xFF281C16), muted = Color(0xFF635046), accent = Color(0xFF8A4925), accentInk = Color(0xFFFFF8F0),
-    accentSurface = Color(0xFFF2E0CB), connected = Color(0xFF386342), dark = false
+    canvas = Color(0xFFF4F6F9), surface = Color(0xFFFFFFFF), panel = Color(0xA6FFFFFF), control = Color(0x0F141820),
+    border = Color(0x17141820), ink = Color(0xFF14161B), muted = Color(0xFF5F6166), accent = Color(0xFF007950),
+    fill = Color(0xFF0BC18D), accentInk = Color(0xFF06130D), accentSurface = Color(0x2E0BC18D),
+    connected = Color(0xFF007950), secondary = Color(0xFF3461AC), secondarySurface = Color(0x1F3461AC), dark = false
 )
 
 val DarkNexusColors = NexusColors(
-    canvas = Color(0xFF191412), surface = Color(0xFF2F2521), control = Color(0xFF392E28), border = Color(0xFF59453B),
-    ink = Color(0xFFF5ECE3), muted = Color(0xFFC4B1A3), accent = Color(0xFFF3BB7D), accentInk = Color(0xFF27180F),
-    accentSurface = Color(0xFF473225), connected = Color(0xFFA6CD9E), dark = true
+    canvas = Color(0xFF161820), surface = Color(0xFF1F2129), panel = Color(0x0FFFFFFF), control = Color(0x14FFFFFF),
+    border = Color(0x17FFFFFF), ink = Color(0xFFF3F4F6), muted = Color(0xFFA3A5A9), accent = Color(0xFF5ED8A9),
+    fill = Color(0xFF0BC18D), accentInk = Color(0xFF06130D), accentSurface = Color(0x2E0BC18D),
+    connected = Color(0xFF5ED8A9), secondary = Color(0xFF9CC2FF), secondarySurface = Color(0x2E6BA4FF), dark = true
 )
 
 val LocalNexusColors = staticCompositionLocalOf { LightNexusColors }
@@ -50,11 +57,11 @@ fun NexusTheme(dark: Boolean, content: @Composable () -> Unit) {
         val base = if (dark) darkColorScheme() else lightColorScheme()
         base.copy(
             primary = accent, onPrimary = accentInk, primaryContainer = accentSurface, onPrimaryContainer = ink,
-            secondary = accent, onSecondary = accentInk, secondaryContainer = accentSurface, onSecondaryContainer = ink,
+            secondary = secondary, onSecondary = canvas, secondaryContainer = secondarySurface, onSecondaryContainer = ink,
             background = canvas, onBackground = ink, surface = surface, onSurface = ink,
-            surfaceVariant = control, onSurfaceVariant = muted, outline = border, outlineVariant = border,
-            surfaceContainerLow = surface, surfaceContainer = surface, surfaceContainerHigh = canvas,
-            surfaceContainerHighest = control
+            surfaceVariant = surface, onSurfaceVariant = muted, outline = border, outlineVariant = border,
+            surfaceContainerLow = surface, surfaceContainer = surface, surfaceContainerHigh = surface,
+            surfaceContainerHighest = surface
         )
     }
     CompositionLocalProvider(LocalNexusColors provides colors) {
@@ -62,7 +69,10 @@ fun NexusTheme(dark: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-/** Warm glow at the window edge, like NexusBackdrop on the Mac. Omitted when animations are turned off. */
+/**
+ * Two soft color glows behind the glass, like NexusBackdrop on the Mac and the app icon:
+ * teal at the lower left, blue at the upper right. Omitted when animations are turned off.
+ */
 @Composable
 fun NexusBackdrop(modifier: Modifier = Modifier) {
     val colors = LocalNexusColors.current
@@ -70,14 +80,18 @@ fun NexusBackdrop(modifier: Modifier = Modifier) {
     val reduced = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
     }
-    val radius = with(LocalDensity.current) { 540.dp.toPx() }
+    val radius = with(LocalDensity.current) { 340.dp.toPx() }
     BoxWithConstraints(modifier.fillMaxSize().background(colors.canvas)) {
         if (!reduced) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
+            val strength = if (colors.dark) 0.30f else 0.22f
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-                listOf(colors.accent.copy(alpha = if (colors.dark) 0.145f else 0.09f), Color.Transparent),
-                center = Offset(w * 0.82f, h * 0.11f), radius = radius)))
+                listOf(Color(0xFF0BC18D).copy(alpha = strength), Color.Transparent),
+                center = Offset(w * -0.08f, h * 0.80f), radius = radius)))
+            Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+                listOf(Color(0xFF6BA4FF).copy(alpha = strength), Color.Transparent),
+                center = Offset(w * 1.05f, h * 0.02f), radius = radius)))
         }
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -170,11 +171,11 @@ fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Ur
             }
             OutlinedTextField(value = draft, onValueChange = { draft = it.take(2048) }, modifier = Modifier.weight(1f),
                 placeholder = { Text("Mensagem para o Mac") }, maxLines = 4, shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = c.control, unfocusedContainerColor = c.control,
                     focusedBorderColor = c.accent, unfocusedBorderColor = c.border))
             val canSend = blocker == null && draft.isNotBlank() && draft.toByteArray().size <= 2048
             FilledIconButton(onClick = { if (nexus.sendChat(draft)) draft = "" }, enabled = canSend,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = c.accent, contentColor = c.accentInk)) {
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = c.fill, contentColor = c.accentInk)) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar mensagem")
             }
         }
@@ -189,8 +190,7 @@ private fun Caption(text: String) {
 
 /** The message text with http(s) links turned into tappable links. */
 @Composable
-private fun linked(text: String): AnnotatedString {
-    val accent = LocalNexusColors.current.accent
+private fun linked(text: String, accent: Color = LocalNexusColors.current.accent): AnnotatedString {
     return remember(text, accent) {
         buildAnnotatedString {
             ChatMedia.linkSpans(text).forEach { span ->
@@ -209,9 +209,12 @@ private fun Bubble(entry: NexusController.ChatEntry, caption: String) {
     val c = LocalNexusColors.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (entry.outgoing) Alignment.End else Alignment.Start) {
         Caption(caption)
-        Surface(shape = RoundedCornerShape(18.dp), color = if (entry.outgoing) c.accentSurface else c.control,
-            contentColor = c.ink, modifier = Modifier.widthIn(max = 300.dp)) {
-            Text(linked(entry.text), Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+        val shape = if (entry.outgoing) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
+        Surface(shape = shape, color = if (entry.outgoing) c.fill else c.control,
+            contentColor = if (entry.outgoing) c.accentInk else c.ink,
+            border = if (entry.outgoing) null else BorderStroke(1.dp, c.border), modifier = Modifier.widthIn(max = 300.dp)) {
+            Text(linked(entry.text, if (entry.outgoing) c.accentInk else c.accent),
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
         }
         if (entry.outgoing && !entry.confirmed) Muted("Sem confirmação")
     }
@@ -223,7 +226,7 @@ private fun FileCard(name: String, detail: String, outgoing: Boolean, caption: S
     val c = LocalNexusColors.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (outgoing) Alignment.End else Alignment.Start) {
         Caption(caption)
-        Surface(shape = RoundedCornerShape(16.dp), color = c.surface, contentColor = c.ink,
+        Surface(shape = RoundedCornerShape(20.dp), color = c.panel, contentColor = c.ink,
             border = BorderStroke(1.dp, c.border), modifier = Modifier.widthIn(max = 300.dp)) {
             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {

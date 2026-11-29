@@ -4,6 +4,8 @@ struct WirelessClipboardSetup: View {
     let device: ADBWirelessDevice?
     var guided = false
     var busy = false
+    /// The easy route: connect with the cable, no code. Nil hides it.
+    var overCable: (() -> Void)?
     let connect: (ADBWirelessDevice, ADBPairing?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var needsPairing = true
@@ -21,6 +23,17 @@ struct WirelessClipboardSetup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(guided ? "4 de 4 · Depuração sem fio" : "Área de transferência por Wi-Fi", systemImage: "wifi").font(.title2.weight(.semibold))
+            if let overCable {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Mais fácil: conectar pelo cabo").font(.headline)
+                    Text("Conecte o celular ao Mac por cabo USB, toque em Permitir depuração USB no celular e clique no botão. Sem código nem porta. Depois pode tirar o cabo.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button("Conectar pelo cabo") { overCable() }
+                        .disabled(busy).buttonStyle(NexusPillStyle(prominent: true))
+                }
+                Divider()
+                Text("Ou, sem cabo:").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            }
             Text("No Android 11 ou superior, abra Opções do desenvolvedor → Depuração sem fio. Mantenha os dois aparelhos na mesma rede.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle("Parear este Mac com um código", isOn: $needsPairing)
