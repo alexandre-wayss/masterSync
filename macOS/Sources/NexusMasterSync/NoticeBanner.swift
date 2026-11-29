@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Which kind of banner an Android notification gets on the Mac.
@@ -40,6 +41,22 @@ struct NoticeBannerQueue {
     mutating func beginReply(_ id: String) { replyingID = id }
     mutating func endReply() { replyingID = nil }
     func shouldExpire(_ id: String) -> Bool { replyingID != id }
+}
+
+/// Where the corner cards go: the top right of the screen the person is looking at, always fully inside it.
+enum NoticeBannerPlacement {
+    static func frame(size: CGSize, in screen: CGRect) -> CGRect {
+        let width = min(size.width, max(0, screen.width - 16))
+        let height = min(size.height, max(0, screen.height - 24))
+        let x = max(screen.minX + 8, screen.maxX - width - 16)
+        let y = max(screen.minY + 8, screen.maxY - height - 12)
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// The screen under the pointer, else the fallback (the main screen is only where the key window is).
+    static func screen(containing point: CGPoint, among screens: [CGRect], fallback: CGRect) -> CGRect {
+        screens.first { $0.contains(point) } ?? fallback
+    }
 }
 
 enum NoticeReplyDraft {
@@ -151,6 +168,8 @@ final class NoticeBannerController {
     private var shown: [String: NotificationSync.Notice] = [:]
     private var timers: [String: Task<Void, Never>] = [:]
     private var panel: NSPanel?
+    private var hosting: NSHostingView<NoticeBannerView>?
+    private var replyWatcher: AnyCancellable?
     /// How long a card stays before it goes away by itself.
     var seconds: Double = 7
 
@@ -164,6 +183,10 @@ final class NoticeBannerController {
             panel?.makeKey()
         }
         state.cancelReply = { [weak self] in self?.endReply() }
+        // The reply field makes the card taller: fit the window again once SwiftUI has laid it out.
+        replyWatcher = state.$replying.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.fit() }
+        }
         state.send = { [weak self] notice, text in
             reply(notice, text)
             self?.close(notice.id)
@@ -208,11 +231,21 @@ final class NoticeBannerController {
         guard !state.items.isEmpty else { panel?.orderOut(nil); return }
         let panel = panel ?? makePanel()
         self.panel = panel
-        if let screen = NSScreen.main {
-            let size = panel.contentView?.fittingSize ?? CGSize(width: 372, height: 80)
-            panel.setFrame(ScanPopup.frame(size: size, in: screen.visibleFrame), display: true)
-        }
         panel.orderFrontRegardless()
+        fit()
+        // SwiftUI lays the new cards out on the next turn; measuring now would give the old size.
+        DispatchQueue.main.async { [weak self] in self?.fit() }
+    }
+
+    private func fit() {
+        guard let panel, let hosting, panel.isVisible else { return }
+        let screens = NSScreen.screens
+        let visible = NoticeBannerPlacement.screen(containing: NSEvent.mouseLocation, among: screens.map(\.frame),
+                                                   fallback: NSScreen.main?.frame ?? .zero)
+        let area = screens.first { $0.frame == visible }?.visibleFrame ?? NSScreen.main?.visibleFrame ?? visible
+        hosting.layoutSubtreeIfNeeded()
+        let size = CGSize(width: 372, height: max(60, hosting.fittingSize.height))
+        panel.setFrame(NoticeBannerPlacement.frame(size: size, in: area), display: true)
     }
 
     private func makePanel() -> NSPanel {
@@ -224,7 +257,9 @@ final class NoticeBannerController {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: NoticeBannerView(state: state))
+        let hosting = NSHostingView(rootView: NoticeBannerView(state: state))
+        self.hosting = hosting
+        panel.contentView = hosting
         return panel
     }
 }
