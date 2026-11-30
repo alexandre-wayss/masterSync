@@ -206,6 +206,8 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
             .put("name", if (redacted) "Notificação recebida" else extras.getCharSequence(Notification.EXTRA_TITLE)?.take(120)?.toString() ?: label)
             .put("text", if (redacted) "" else extras.getCharSequence(Notification.EXTRA_TEXT)?.take(600)?.toString().orEmpty())
             .put("canDismiss", sbn.isClearable).put("canReply", !redacted && replyAction(sbn) != null).put("at", sbn.postTime)
+            // Updated in place without alerting again on the phone (charging %, downloads): the Mac shows no new banner.
+            .put("quietUpdate", notification.flags and (Notification.FLAG_ONLY_ALERT_ONCE or Notification.FLAG_ONGOING_EVENT) != 0)
         // A verification code is the one thing worth sending even when the text is hidden (locked phone); the user's own
         // "hide notification content" setting still hides it.
         if (!nexus.options.value.hideNotifications) {

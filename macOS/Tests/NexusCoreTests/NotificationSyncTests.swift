@@ -209,6 +209,43 @@ final class NotificationSyncTests: XCTestCase {
         XCTAssertTrue(codes().isEmpty)
     }
 
+    @MainActor func testQuietUpdatesChangeTheListWithoutANewBanner() {
+        let sync = NotificationSync(); sync.enabled = true; sync.hideContent = false
+        sync.style = .custom
+        var banners: [String] = []
+        sync.showCustomBanner = { banners.append($0.body) }
+        var charging = notice("battery", at: nowMillis, text: "20%")
+        charging.quietUpdate = true
+        sync.handle(charging, peer: "phone")
+        charging.text = "21%"
+        sync.handle(charging, peer: "phone")
+        XCTAssertEqual(banners, ["20%"])
+        XCTAssertEqual(sync.notices.first?.body, "21%")
+
+        // A normal notice that changes (a new chat message) still alerts.
+        var chat = notice("chat", at: nowMillis, text: "oi")
+        sync.handle(chat, peer: "phone")
+        chat.text = "tudo bem?"
+        sync.handle(chat, peer: "phone")
+        XCTAssertEqual(banners, ["20%", "oi", "tudo bem?"])
+    }
+
+    @MainActor func testChatMessagesUseTheCustomBannerWhenChosen() {
+        let sync = NotificationSync()
+        sync.style = .custom
+        var shown: [NotificationSync.Notice] = []
+        sync.showCustomBanner = { shown.append($0) }
+        sync.postChatMessage(id: "m1", from: "Galaxy S23", text: "oi", peer: "phone")
+        XCTAssertEqual(shown.map(\.body), ["oi"])
+        XCTAssertEqual(shown.first?.group, NotificationSync.chatGroup)
+        XCTAssertEqual(shown.first?.peer, "phone")
+        XCTAssertEqual(shown.first?.canReply, true)
+
+        sync.quiet = true
+        sync.postChatMessage(id: "m2", from: "Galaxy S23", text: "de novo", peer: "phone")
+        XCTAssertEqual(shown.count, 1)
+    }
+
     private func notice(_ id: String, at: Int64, canDismiss: Bool = true, text: String = "t") -> Message {
         var message = Message("notice")
         message.id = id

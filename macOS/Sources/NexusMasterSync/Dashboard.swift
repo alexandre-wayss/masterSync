@@ -603,7 +603,9 @@ struct Dashboard: View {
     private func hue(for id: String) -> Double { NexusPalette.stableHue(id) }
 
     private var conversationList: some View {
-        let peers = model.peers.filter { peerSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(peerSearch) }
+        // Only the phones connected now: one conversation each.
+        let peers = model.peers.filter { model.online.contains($0.id) }
+            .filter { peerSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(peerSearch) }
         return VStack(spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(palette.muted)
@@ -614,7 +616,8 @@ struct Dashboard: View {
             .background(palette.input, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.bottom, 6)
             if peers.isEmpty {
-                Text(model.peers.isEmpty ? "Nenhum celular pareado." : "Nenhuma conversa encontrada.")
+                Text(model.peers.isEmpty ? "Nenhum celular pareado."
+                     : peerSearch.isEmpty ? "Nenhum celular conectado." : "Nenhuma conversa encontrada.")
                     .font(.system(size: 12.5)).foregroundStyle(palette.muted).padding(.top, 20)
             }
             ScrollView {
@@ -771,7 +774,82 @@ struct Dashboard: View {
             }
             .font(.system(size: 10.5)).foregroundStyle(palette.faint).padding(.horizontal, 6)
         }
+        .contextMenu {
+            if case .text(let message) = entry {
+                Button("Copiar") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(message.text, forType: .string)
+                }
+                Button("Apagar para todos", role: .destructive) { model.deleteChatMessage(message) }
+            }
+        }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    }
+
+    /// A small screen with the six places a card can appear; the chosen one is lit.
+    private var noticePositionPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Posição na tela").font(.system(size: 13, weight: .semibold))
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(palette.input)
+                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.line)
+                VStack(spacing: 0) {
+                    Capsule().fill(palette.line).frame(height: 5).padding(.horizontal, 6).padding(.top, 5)
+                    Spacer(minLength: 0)
+                }
+                VStack {
+                    HStack { slot(.topLeft); Spacer(); slot(.topCenter); Spacer(); slot(.topRight) }
+                    Spacer()
+                    HStack { slot(.bottomLeft); Spacer(); slot(.bottomCenter); Spacer(); slot(.bottomRight) }
+                }
+                .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 8)
+            }
+            .frame(maxWidth: 260).frame(height: 104)
+            HStack(spacing: 10) {
+                Text(model.noticePosition.title).font(.system(size: 12)).foregroundStyle(palette.muted).lineLimit(1)
+                Spacer(minLength: 6)
+                Button("Testar aviso") { model.previewNotice() }
+                    .buttonStyle(NexusPillStyle(compact: true)).fixedSize()
+            }
+            .frame(maxWidth: 260)
+            Text("Som").font(.system(size: 13, weight: .semibold)).padding(.top, 6)
+            // Two rows of three, so the names fit the narrow column.
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach([Array(NoticeSound.allCases.prefix(3)), Array(NoticeSound.allCases.dropFirst(3))], id: \.self) { row in
+                    HStack(spacing: 6) {
+                        ForEach(row, id: \.rawValue) { sound in
+                            Button(sound.title) {
+                                model.noticeSound = sound
+                                sound.play()
+                            }
+                            .buttonStyle(NexusPillStyle(selected: model.noticeSound == sound, compact: true))
+                            .accessibilityAddTraits(model.noticeSound == sound ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            SwitchRow(title: "Animação", subtitle: "O aviso entra e sai deslizando pela borda da tela",
+                      isOn: $model.noticeAnimated, showsDivider: false)
+        }
+        .padding(.top, 6)
+    }
+
+    private func slot(_ position: NoticeBannerPosition) -> some View {
+        let chosen = model.noticePosition == position
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { model.noticePosition = position }
+        } label: {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(chosen ? palette.fill : palette.panel2)
+                .overlay { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(chosen ? .clear : palette.line) }
+                .frame(width: 36, height: 16)
+                .scaleEffect(chosen ? 1.08 : 1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(position.title)
+        .accessibilityLabel(position.title)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private var androidDndToggle: some View {
@@ -1087,9 +1165,10 @@ struct Dashboard: View {
                                     .accessibilityAddTraits(model.noticeStyle == style ? .isSelected : [])
                             }
                         }
-                        Text(model.noticeStyle == .custom ? "Um cartão no canto da tela, com o ícone do app do celular."
+                        Text(model.noticeStyle == .custom ? "Um cartão animado na tela, com o ícone do app do celular."
                              : "O aviso do macOS (o ícone do app aparece como imagem ao lado).")
                             .font(.system(size: 11.5)).foregroundStyle(palette.muted)
+                        if model.noticeStyle == .custom { noticePositionPicker }
                     }
                     .padding(.vertical, 10)
                     SwitchRow(title: "Copiar códigos de verificação", subtitle: "Copia o código de SMS e e-mails e avisa no canto da tela",

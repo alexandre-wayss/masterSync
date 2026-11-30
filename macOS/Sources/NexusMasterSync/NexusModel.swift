@@ -123,11 +123,48 @@ final class NexusModel: ObservableObject {
     }
     @Published var quiet: Bool { didSet { persist(quiet, "quiet"); updateNotifications() } }
     /// Standard macOS banner, or the card in the corner of the screen with the phone app's icon.
+    /// Where on the screen the custom cards appear.
+    @Published var noticePosition = NoticeBannerPosition(stored: UserDefaults.standard.string(forKey: "notice-position")) {
+        didSet {
+            UserDefaults.standard.set(noticePosition.rawValue, forKey: "notice-position")
+            noticeBanner.position = noticePosition
+        }
+    }
+
+    /// The sound a custom card plays when it appears ("Sem som" mutes it).
+    @Published var noticeSound = NoticeSound(stored: UserDefaults.standard.string(forKey: "notice-sound")) {
+        didSet { UserDefaults.standard.set(noticeSound.rawValue, forKey: "notice-sound") }
+    }
+
+    /// Whether custom cards slide in and out; off, they just appear and go.
+    @Published var noticeAnimated = UserDefaults.standard.object(forKey: "notice-animated") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(noticeAnimated, forKey: "notice-animated") }
+    }
+
+    private func configureBanner() {
+        noticeBanner.position = noticePosition
+        noticeBanner.sound = noticeSound
+        noticeBanner.animated = noticeAnimated
+    }
+
+    /// Shows a sample card in the chosen style, position, sound and animation.
+    func previewNotice() {
+        configureBanner()
+        noticeBanner.preview()
+    }
+
     @Published var noticeStyle = NoticeStyle(stored: UserDefaults.standard.string(forKey: "notice-style")) {
         didSet { UserDefaults.standard.set(noticeStyle.rawValue, forKey: "notice-style"); updateNotifications() }
     }
-    private lazy var noticeBanner = NoticeBannerController(open: { [weak self] in self?.section = .notifications },
-                                                              reply: { [weak self] in self?.notifications.reply(to: $0, text: $1) })
+    private lazy var noticeBanner = NoticeBannerController(open: { [weak self] notice in
+        guard let self else { return }
+        if notice.group == NotificationSync.chatGroup { notifications.chatAction?(notice.peer, nil) }
+        else if notice.group != NoticeBannerController.previewGroup { section = .notifications }
+    }, reply: { [weak self] notice, text in
+        guard let self else { return }
+        if notice.group == NotificationSync.chatGroup { notifications.chatAction?(notice.peer, text) }
+        else { notifications.reply(to: notice, text: text) }
+    })
     @Published var blockedApps: Set<String> {
         didSet { preferences.set(Array(blockedApps), forKey: "blocked-apps"); updateNotifications(); notifications.removeAll(); refreshNotices() }
     }
@@ -318,6 +355,15 @@ final class NexusModel: ObservableObject {
             server?.send(message, to: peer)
         }
         notifications.didFindCode = { [weak self] code, app in self?.receiveCode(code, from: app) }
+        notifications.chatAction = { [weak self] peer, text in
+            guard let self else { return }
+            if let text {
+                if self.peers.contains(where: { $0.id == peer }), self.selectedID != peer { self.selectedID = peer }
+                self.sendChat(text)
+            } else {
+                self.openChat(with: peer)
+            }
+        }
         files.didReceive = { [weak self] file in
             self?.openIfAsked(file)
             self?.gallery.received(file)
@@ -458,6 +504,7 @@ final class NexusModel: ObservableObject {
                     }
                     if replacing { _ = try session.uninstall(serial: serial, package: AndroidAppInstaller.completePackage) }
                     let outcome = try session.install(serial: serial, apk: apk)
+                    if outcome == .installed { session.grantBackgroundClipboard(serial: serial) }
                     let packages = (try? session.runShell(serial: serial, command: "pm list packages --user 0")) ?? ""
                     return (outcome, AndroidAppInstaller.hasDirectApp(packageList: packages))
                 }.value
@@ -548,6 +595,8 @@ final class NexusModel: ObservableObject {
             if !temporaryNetwork { preferences.set(true, forKey: "network-consent") }
             server?.start()
             refresh()
+            // Older copies of the same phone left by earlier pairings.
+            if !temporaryNetwork { mergeRepairedPeers() }
         } catch NexusError.security(-60008) {
             connecting = false
             keychainUnavailable = true
@@ -593,10 +642,37 @@ final class NexusModel: ObservableObject {
     func confirm(_ peer: LocalServer.Pending, allow: Bool) {
         server?.confirm(peer.id, allow: allow)
         if allow, peers.contains(where: { $0.id == peer.id }) {
+            mergeRepairedPeers()
             selectedID = peer.id
             addEvent("\(peer.peer.name) autorizado", "checkmark.shield")
         }
         invitation = nil
+    }
+
+    /// A phone that pairs again (a reinstalled app has a new identity) replaces its older pairings with the same name and
+    /// model: the old ones can no longer connect, and their conversation moves to the new pairing so there is one chat.
+    private func mergeRepairedPeers() {
+        var newest: [String: Peer] = [:]
+        // Newer pairings are saved after older ones.
+        for peer in peers { newest[peer.name + "\u{1}" + peer.model] = peer }
+        let stale = peers.filter { newest[$0.name + "\u{1}" + $0.model]?.id != $0.id }
+        guard !stale.isEmpty else { return }
+        for old in stale {
+            guard let current = newest[old.name + "\u{1}" + old.model] else { continue }
+            messages = messages.map { entry in
+                entry.peer == old.id ? ChatEntry(id: entry.id, peer: current.id, text: entry.text, outgoing: entry.outgoing,
+                                                 date: entry.date, confirmed: entry.confirmed) : entry
+            }
+            if selectedID == old.id { selectedID = current.id }
+            do {
+                try server?.revoke(old.id)
+                files.disconnect(old.id, discardOutgoing: true)
+                notifications.removePeer(old.id)
+                notifications.clearDnd(old.id)
+            } catch { problem = error.localizedDescription }
+        }
+        persistMessages()
+        refresh()
     }
 
     func revoke(_ peer: Peer) {
@@ -627,6 +703,16 @@ final class NexusModel: ObservableObject {
         return true
     }
 
+    /// Deletes a message here and asks the phone to delete it too (sent or received, the id is the same on both sides).
+    func deleteChatMessage(_ entry: ChatEntry) {
+        messages.removeAll { $0.peer == entry.peer && $0.id == entry.id }
+        persistMessages()
+        guard online.contains(entry.peer), permissions[entry.peer]?.chat == true else { return }
+        var message = Message("chatDelete")
+        message.id = entry.id
+        server?.send(message, to: entry.peer)
+    }
+
     private func saveMessage(_ entry: ChatEntry) {
         messages.append(entry)
         if messages.count > 400 { messages.removeFirst(messages.count - 400) }
@@ -640,7 +726,10 @@ final class NexusModel: ObservableObject {
     private func receiveChat(_ message: Message, peer: String) {
         guard online.contains(peer), permissions[peer]?.chat == true,
               let id = message.id, Wire.validID(id) else { return }
-        if message.type == "chatAck" {
+        if message.type == "chatDelete" {
+            messages.removeAll { $0.peer == peer && $0.id == id }
+            persistMessages()
+        } else if message.type == "chatAck" {
             if let index = messages.firstIndex(where: { $0.peer == peer && $0.id == id && $0.outgoing }) {
                 messages[index].confirmed = true
                 persistMessages()
@@ -648,11 +737,30 @@ final class NexusModel: ObservableObject {
         } else if let text = message.text, !text.isEmpty, text.utf8.count <= 2048 {
             if !messages.contains(where: { $0.peer == peer && $0.id == id }) {
                 saveMessage(ChatEntry(id: id, peer: peer, text: text, outgoing: false, date: .now, confirmed: true))
+                if !chatOnScreen(peer), let name = peers.first(where: { $0.id == peer })?.name {
+                    notifications.postChatMessage(id: id, from: name, text: Wire.visible(text, limit: 400), peer: peer)
+                }
             }
             var reply = Message("chatAck")
             reply.id = id
             server?.send(reply, to: peer)
         }
+    }
+
+    /// The Conversa screen for this phone is open in the window the person is looking at.
+    private func chatOnScreen(_ peer: String) -> Bool {
+        NSApp.isActive && section == .conversation && selected?.id == peer
+            && NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true
+    }
+
+    /// Bumped to ask the app to bring the main window forward (the scene owns `openWindow`).
+    @Published private(set) var showMainRequest = 0
+
+    private func openChat(with peer: String) {
+        if peers.contains(where: { $0.id == peer }) { selectedID = peer }
+        section = .conversation
+        showMainRequest += 1
+        notifications.clearChatMessages(peer: peer)
     }
 
     func sendFile(_ url: URL) {
@@ -1150,7 +1258,11 @@ final class NexusModel: ObservableObject {
         notifications.hideContent = hideNotices
         notifications.quiet = quiet
         notifications.style = noticeStyle
-        notifications.showCustomBanner = { [weak self] in self?.noticeBanner.show($0) }
+        notifications.showCustomBanner = { [weak self] in
+            guard let self else { return }
+            configureBanner()
+            noticeBanner.show($0)
+        }
         notifications.blocked = blockedApps
         if !notificationsEnabled { notifications.removeAll() }
     }
@@ -1271,7 +1383,7 @@ final class NexusModel: ObservableObject {
             if online.contains(peer), let nonce = message.id, Wire.validID(nonce) {
                 adbProofResponse = (peer, nonce)
             }
-        case "chat", "chatAck": receiveChat(message, peer: peer)
+        case "chat", "chatAck", "chatDelete": receiveChat(message, peer: peer)
         case "openUrl":
             guard online.contains(peer) else { return }
             if let url = LinkOpener.validURL(message.text) {

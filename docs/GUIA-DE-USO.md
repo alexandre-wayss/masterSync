@@ -65,6 +65,10 @@ Com o MasterSync aberto e o Android conectado, selecione um arquivo no Finder ou
 
 Um build assinado com uma identidade que fornece um Team ID também inclui **Compartilhar → Enviar ao Android**. O build usa o App Group da mesma equipe para entregar ao MasterSync os arquivos selecionados na extensão. O ZIP assinado localmente oferece o atalho de **Serviços**.
 
+### Avisos de mensagens da Conversa
+
+Uma mensagem nova na **Conversa** gera uma notificação no aparelho que a recebe: o "oi" digitado no celular aparece na Central de Notificações do Mac, e o que for escrito no Mac aparece como notificação no Android (canal **Mensagens**). Tocar no aviso abre a Conversa. No Mac também dá para responder direto pelo aviso. Nenhum aviso aparece enquanto a Conversa daquele aparelho já está na tela, e **Silenciar avisos no Mac** os desliga no Mac. No Android, permita notificações e mantenha a conexão em segundo plano ativa para receber mensagens com o app fechado.
+
 
 ## O que está disponível
 

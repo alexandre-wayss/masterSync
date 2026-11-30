@@ -387,6 +387,16 @@ final class ADBClipboardSession: @unchecked Sendable {
         return AndroidAppInstaller.outcome(fromInstallOutput: String(decoding: result.0, as: UTF8.self))
     }
 
+    /// Lets the installed masterSync apps see a copy made while they are in the background, the way KDE Connect does:
+    /// READ_LOGS shows the app when Android refuses it the clipboard, and the overlay permission lets it bring up the
+    /// invisible window that reads it. Both stay granted across reboots; a reinstall needs them again. Best effort.
+    func grantBackgroundClipboard(serial: String) {
+        for package in [AndroidAppInstaller.completePackage, AndroidAppInstaller.directPackage] {
+            _ = try? capture(["-s", serial, "shell", "pm", "grant", package, "android.permission.READ_LOGS"], diagnostics: true)
+            _ = try? capture(["-s", serial, "shell", "appops", "set", package, "SYSTEM_ALERT_WINDOW", "allow"], diagnostics: true)
+        }
+    }
+
     /// Removes [package] from the phone (with its data). Only the two masterSync packages are accepted.
     func uninstall(serial: String, package: String) throws -> Bool {
         guard [AndroidAppInstaller.completePackage, AndroidAppInstaller.directPackage].contains(package) else { return false }
@@ -518,6 +528,8 @@ final class ADBClipboardSession: @unchecked Sendable {
                 onEvent: (ADBClipboardEvent) async -> Void) async throws {
         let remote = "/data/local/tmp/nexus-adb-clipboard-\(Wire.id()).jar"
         let device = ["-s", serial]
+        // Keeps the copy in the background working after this ADB session ends.
+        grantBackgroundClipboard(serial: serial)
         let pushed = try capture(device + ["push", helper.path, remote])
         guard pushed.1 == 0 else { throw NexusError.transfer("O ADB não conseguiu preparar o leitor no celular.") }
 

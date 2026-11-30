@@ -101,16 +101,29 @@ class NexusController(val context: Context) {
         return true
     }
 
+    /** Deletes a message here and asks the Mac to delete it too (the id is the same on both sides). */
+    fun deleteChat(entry: ChatEntry) {
+        saveChat(chatHistory.value.filterNot { it.peer == entry.peer && it.id == entry.id })
+        if (permissions.value.chat && client.status.value.connected?.id == entry.peer) {
+            client.sendTo(entry.peer, Wire.message("chatDelete").put("id", entry.id))
+        }
+    }
+
     /** Asks the connected Mac to open [url] in its browser; false when no Mac is connected. */
     fun openOnMac(url: String): Boolean {
         val peer = client.status.value.connected?.id ?: return false
         return client.sendTo(peer, Wire.message("openUrl").put("text", url))
     }
 
+    /** True while the Conversa tab is on screen; set by MainActivity so chat messages there need no notification. */
+    @Volatile var chatOnScreen = false
+
     private fun receiveChat(peer: String, message: JSONObject) {
         val id = message.optString("id")
         if (!permissions.value.chat || !Wire.validID(id)) return
-        if (message.optString("type") == "chatAck") {
+        if (message.optString("type") == "chatDelete") {
+            saveChat(chatHistory.value.filterNot { it.peer == peer && it.id == id })
+        } else if (message.optString("type") == "chatAck") {
             saveChat(chatHistory.value.map { item ->
                 if (item.peer == peer && item.id == id && item.outgoing) item.copy(confirmed = true) else item
             })
@@ -119,6 +132,11 @@ class NexusController(val context: Context) {
             if (text.isEmpty() || text.toByteArray().size > 2048) return
             if (chatHistory.value.none { it.peer == peer && it.id == id }) {
                 saveChat(chatHistory.value + ChatEntry(peer, id, text, false, true, System.currentTimeMillis()))
+                if (!chatOnScreen) {
+                    val name = client.status.value.peers.firstOrNull { it.id == peer }?.name
+                        ?: client.status.value.connected?.takeIf { it.id == peer }?.name ?: "Mac"
+                    com.nexus.mastersync.services.RequestNotifications.notifyChat(context, name, text)
+                }
             }
             client.sendTo(peer, Wire.message("chatAck").put("id", id))
         }
@@ -316,6 +334,8 @@ class NexusController(val context: Context) {
 
     fun setFocus(hasFocus: Boolean) = clipboard.setFocus(hasFocus)
 
+    fun peekClipboard() = clipboard.peek()
+
     fun offerFile(uri: android.net.Uri) {
         val peer = client.status.value.connected
         if (peer == null || !options.value.files || !permissions.value.files) {
@@ -451,7 +471,7 @@ class NexusController(val context: Context) {
                 adbProof = nonce to (android.os.SystemClock.elapsedRealtime() + 12_000)
                 client.sendTo(peer, Wire.message("adbProofReady").put("id", nonce))
             }
-            "chat", "chatAck" -> receiveChat(peer, message)
+            "chat", "chatAck", "chatDelete" -> receiveChat(peer, message)
             "clipboard", "clipboardImageOffer", "clipboardImageAck", "clipboardImagePart", "clipboardImageDone" ->
                 clipboard.receive(peer, message)
             "noticeRefresh" -> listener?.refresh()
