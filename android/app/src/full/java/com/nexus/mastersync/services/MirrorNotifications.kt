@@ -208,6 +208,9 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
             .put("canDismiss", sbn.isClearable).put("canReply", !redacted && replyAction(sbn) != null).put("at", sbn.postTime)
             // Updated in place without alerting again on the phone (charging %, downloads): the Mac shows no new banner.
             .put("quietUpdate", notification.flags and (Notification.FLAG_ONLY_ALERT_ONCE or Notification.FLAG_ONGOING_EVENT) != 0)
+            // Silent on the phone too (a low-importance channel or a background service, like WhatsApp's "checking
+            // for new messages"): listed on the Mac, never announced there.
+            .put("silent", silentOnPhone(sbn))
         // A verification code is the one thing worth sending even when the text is hidden (locked phone); the user's own
         // "hide notification content" setting still hides it.
         if (!nexus.options.value.hideNotifications) {
@@ -225,6 +228,13 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
         }
         icon(sbn)?.let { message.put("data", it) }
         return message
+    }
+
+    private fun silentOnPhone(sbn: StatusBarNotification): Boolean {
+        if (sbn.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return true
+        val ranking = NotificationListenerService.Ranking()
+        val ranked = runCatching { currentRanking?.getRanking(sbn.key, ranking) }.getOrNull() == true
+        return ranked && ranking.importance in NotificationManager.IMPORTANCE_MIN..NotificationManager.IMPORTANCE_LOW
     }
 
     private fun dismissFailed(id: String) {
