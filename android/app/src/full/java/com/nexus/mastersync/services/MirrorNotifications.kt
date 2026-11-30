@@ -208,6 +208,9 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
             .put("canDismiss", sbn.isClearable).put("canReply", !redacted && replyAction(sbn) != null).put("at", sbn.postTime)
             // Updated in place without alerting again on the phone (charging %, downloads): the Mac shows no new banner.
             .put("quietUpdate", notification.flags and (Notification.FLAG_ONLY_ALERT_ONCE or Notification.FLAG_ONGOING_EVENT) != 0)
+            // Silent on the phone too (a low-importance channel or a background service, like WhatsApp's "checking
+            // for new messages"): listed on the Mac, never announced there.
+            .put("silent", silentOnPhone(sbn))
         // A verification code is the one thing worth sending even when the text is hidden (locked phone); the user's own
         // "hide notification content" setting still hides it.
         if (!nexus.options.value.hideNotifications) {
@@ -215,8 +218,23 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
                 .mapNotNull { extras.getCharSequence(it)?.toString() }.joinToString(" ").take(1000)
             com.nexus.mastersync.services.OtpCode.find(text)?.let { message.put("code", it) }
         }
+        val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+        val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val isMessage = notification.category == Notification.CATEGORY_MESSAGE || extras.containsKey(Notification.EXTRA_MESSAGES)
+        NoticeConversation.key(source, notification.shortcutId, conversationTitle, sender, isMessage)?.let { key ->
+            message.put("conversation", key)
+            // The chat's name is content too: it stays on the phone while the notification is redacted.
+            if (!redacted) NoticeConversation.name(conversationTitle, sender)?.let { message.put("conversationName", it) }
+        }
         icon(sbn)?.let { message.put("data", it) }
         return message
+    }
+
+    private fun silentOnPhone(sbn: StatusBarNotification): Boolean {
+        if (sbn.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return true
+        val ranking = NotificationListenerService.Ranking()
+        val ranked = runCatching { currentRanking?.getRanking(sbn.key, ranking) }.getOrNull() == true
+        return ranked && ranking.importance in NotificationManager.IMPORTANCE_MIN..NotificationManager.IMPORTANCE_LOW
     }
 
     private fun dismissFailed(id: String) {

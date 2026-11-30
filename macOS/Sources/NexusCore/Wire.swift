@@ -99,6 +99,11 @@ public struct Message: Codable {
     public var canDismiss: Bool?
     /// A notice the phone app updates in place without alerting again (charging progress, a download, a timer).
     public var quietUpdate: Bool?
+    /// A notice the phone shows without any sound or banner (a low-importance channel or a background service).
+    public var silent: Bool?
+    /// Which chat a notice belongs to (a hash made on the phone) and the chat's name, so one conversation can be hidden.
+    public var conversation: String?
+    public var conversationName: String?
     public var noticeSync: Bool?
     public var notices: [Message]?
     public var dndAllowed: Bool?
