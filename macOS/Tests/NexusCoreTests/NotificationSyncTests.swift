@@ -209,6 +209,33 @@ final class NotificationSyncTests: XCTestCase {
         XCTAssertTrue(codes().isEmpty)
     }
 
+    @MainActor func testAHiddenAppArrivesWithoutItsText() {
+        let sync = NotificationSync(); sync.enabled = true; sync.hideContent = false
+        sync.hiddenApps = ["test.app"]
+        let codes = found(sync)
+        sync.handle(notice("w1", at: nowMillis, text: "Código 482913"), peer: "phone")
+        XCTAssertEqual(sync.notices.first?.title, "Conteúdo oculto")
+        XCTAssertEqual(sync.notices.first?.body, "")
+        XCTAssertEqual(sync.notices.first?.canReply, false)
+        XCTAssertTrue(codes().isEmpty, "um app oculto não deve copiar códigos")
+    }
+
+    @MainActor func testOnlyTheHiddenConversationLosesItsText() {
+        let sync = NotificationSync(); sync.enabled = true; sync.hideContent = false
+        sync.hiddenConversations = [NotificationSync.conversationKey(group: "test.app", conversation: "mae")]
+        var fromMom = notice("w1", at: nowMillis, text: "segredo")
+        fromMom.conversation = "mae"
+        fromMom.conversationName = "Mãe"
+        var fromWork = notice("w2", at: nowMillis, text: "reunião às 10")
+        fromWork.conversation = "trabalho"
+        sync.handle(fromMom, peer: "phone")
+        sync.handle(fromWork, peer: "phone")
+        let mom = sync.notices.first { $0.remoteID == "w1" }
+        XCTAssertEqual(mom?.body, "")
+        XCTAssertEqual(mom?.conversationName, "Mãe")
+        XCTAssertEqual(sync.notices.first { $0.remoteID == "w2" }?.body, "reunião às 10")
+    }
+
     @MainActor func testQuietUpdatesChangeTheListWithoutANewBanner() {
         let sync = NotificationSync(); sync.enabled = true; sync.hideContent = false
         sync.style = .custom

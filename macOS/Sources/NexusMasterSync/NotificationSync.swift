@@ -35,7 +35,13 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         let canReply: Bool
         let canDismiss: Bool
         let icon: NSImage?
+        /// The chat this notice belongs to, when the phone app tells (WhatsApp, Telegram, SMS…).
+        var conversation: String? = nil
+        var conversationName: String? = nil
     }
+
+    /// The key of one conversation of one app, as kept in the hidden list.
+    static func conversationKey(group: String, conversation: String) -> String { group + "\u{1}" + conversation }
 
     private struct Snapshot {
         let id: String
@@ -58,6 +64,10 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
     var style: NoticeStyle = .system
     var showCustomBanner: ((Notice) -> Void)?
     var blocked: Set<String> = []
+    /// Apps whose notices arrive without their text (the app is still shown).
+    var hiddenApps: Set<String> = []
+    /// Conversations (see `conversationKey`) whose notices arrive without their text.
+    var hiddenConversations: Set<String> = []
     var send: ((String, Message) -> Void)?
     private lazy var center: UNUserNotificationCenter? = Bundle.main.bundleURL.pathExtension == "app" ? .current() : nil
 
@@ -201,6 +211,9 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
 
     /// The phone sends the code on its own when it hides the text (locked phone); otherwise it is read from the text.
     private func announceCode(_ message: Message, entry: Notice) {
+        // Hidden on purpose: its codes stay hidden too.
+        guard !Self.contentHiddenByChoice(group: entry.group, conversation: entry.conversation,
+                                          apps: hiddenApps, conversations: hiddenConversations) else { return }
         let sent = message.code.flatMap { OtpCode.isValid($0) ? $0 : nil }
         let text = [message.name, message.text].compactMap { $0 }.joined(separator: " ")
         guard message.type == "notice", let code = sent ?? OtpCode.find(in: text), OtpCode.isFresh(entry.date),
@@ -214,13 +227,25 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         let label = Wire.visible(app)
         if apps[group] != label { apps[group] = label }
         guard !blocked.contains(group) else { return nil }
+        let conversation = message.conversation.flatMap { $0.utf8.count <= 64 && !$0.isEmpty ? $0 : nil }
+        let chosen = Self.contentHiddenByChoice(group: group, conversation: conversation,
+                                                apps: hiddenApps, conversations: hiddenConversations)
+        let hidden = hideContent || chosen
         return Notice(id: peer + "." + remote, peer: peer, remoteID: remote, app: label,
                       group: Wire.visible(group),
-                      title: hideContent ? "Notificação recebida" : Wire.visible(message.name ?? app, limit: 120),
-                      body: hideContent ? "" : Wire.visible(message.text ?? "", limit: 600),
+                      title: hideContent ? "Notificação recebida" : chosen ? "Conteúdo oculto"
+                          : Wire.visible(message.name ?? app, limit: 120),
+                      body: hidden ? "" : Wire.visible(message.text ?? "", limit: 600),
                       date: message.at.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? .now,
-                      canReply: message.canReply == true && !hideContent, canDismiss: message.canDismiss != false,
-                      icon: message.data.flatMap { GalleryModel.image($0, size: 96) })
+                      canReply: message.canReply == true && !hidden, canDismiss: message.canDismiss != false,
+                      icon: message.data.flatMap { GalleryModel.image($0, size: 96) },
+                      conversation: conversation,
+                      conversationName: message.conversationName.map { Wire.visible($0, limit: 80) })
+    }
+
+    /// The person chose to hide this app's text, or this conversation's.
+    static func contentHiddenByChoice(group: String, conversation: String?, apps: Set<String>, conversations: Set<String>) -> Bool {
+        apps.contains(group) || conversation.map { conversations.contains(conversationKey(group: group, conversation: $0)) } == true
     }
 
     private func applySnapshot(_ message: Message, peer: String) {

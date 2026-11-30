@@ -165,6 +165,37 @@ final class NexusModel: ObservableObject {
         if notice.group == NotificationSync.chatGroup { notifications.chatAction?(notice.peer, text) }
         else { notifications.reply(to: notice, text: text) }
     })
+    /// Apps whose notifications arrive without their text.
+    @Published var hiddenContentApps = Set(UserDefaults.standard.stringArray(forKey: "hidden-content-apps") ?? []) {
+        didSet {
+            UserDefaults.standard.set(Array(hiddenContentApps), forKey: "hidden-content-apps")
+            updateNotifications(); notifications.removeAll(); refreshNotices()
+        }
+    }
+
+    /// Conversations whose notifications arrive without their text: key (app + chat) → the name shown in Settings.
+    @Published var hiddenConversations = UserDefaults.standard.dictionary(forKey: "hidden-conversations") as? [String: String] ?? [:] {
+        didSet {
+            UserDefaults.standard.set(hiddenConversations, forKey: "hidden-conversations")
+            updateNotifications(); notifications.removeAll(); refreshNotices()
+        }
+    }
+
+    func setContentHidden(_ hidden: Bool, app group: String) {
+        if hidden { hiddenContentApps.insert(group) } else { hiddenContentApps.remove(group) }
+    }
+
+    func setContentHidden(_ hidden: Bool, conversationOf notice: NotificationSync.Notice) {
+        guard let conversation = notice.conversation else { return }
+        let key = NotificationSync.conversationKey(group: notice.group, conversation: conversation)
+        if hidden { hiddenConversations[key] = notice.app + " · " + (notice.conversationName ?? "Conversa") }
+        else { hiddenConversations[key] = nil }
+    }
+
+    func isConversationHidden(_ notice: NotificationSync.Notice) -> Bool {
+        notice.conversation.map { hiddenConversations[NotificationSync.conversationKey(group: notice.group, conversation: $0)] != nil } == true
+    }
+
     @Published var blockedApps: Set<String> {
         didSet { preferences.set(Array(blockedApps), forKey: "blocked-apps"); updateNotifications(); notifications.removeAll(); refreshNotices() }
     }
@@ -1264,6 +1295,8 @@ final class NexusModel: ObservableObject {
             noticeBanner.show($0)
         }
         notifications.blocked = blockedApps
+        notifications.hiddenApps = hiddenContentApps
+        notifications.hiddenConversations = Set(hiddenConversations.keys)
         if !notificationsEnabled { notifications.removeAll() }
     }
 
