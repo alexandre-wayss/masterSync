@@ -852,6 +852,47 @@ struct Dashboard: View {
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
+    /// Hide or show this notice's app or conversation text.
+    private func noticeMenu(_ notice: NotificationSync.Notice) -> some View {
+        let appHidden = model.hiddenContentApps.contains(notice.group)
+        return Menu {
+            Button(appHidden ? "Mostrar conteúdo de \(notice.app)" : "Ocultar conteúdo de \(notice.app)") {
+                model.setContentHidden(!appHidden, app: notice.group)
+            }
+            if notice.conversation != nil {
+                let hidden = model.isConversationHidden(notice)
+                Button(hidden ? "Mostrar conteúdo desta conversa" : "Ocultar conteúdo desta conversa") {
+                    model.setContentHidden(!hidden, conversationOf: notice)
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.muted)
+                .frame(width: 24, height: 24).background(palette.panel2, in: Circle())
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .help("Ocultar conteúdo").accessibilityLabel("Opções da notificação de \(notice.app)")
+    }
+
+    private var hiddenConversationsPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Conversas ocultas").font(.system(size: 13, weight: .bold)).padding(.bottom, 4)
+            Text("Chegam sem o texto da mensagem.").font(.system(size: 11.5)).foregroundStyle(palette.muted).padding(.bottom, 8)
+            ForEach(model.hiddenConversations.sorted { $0.value < $1.value }, id: \.key) { key, name in
+                HStack(spacing: 10) {
+                    Image(systemName: "eye.slash.fill").font(.system(size: 12)).foregroundStyle(palette.accent)
+                    Text(name).font(.system(size: 13)).lineLimit(1)
+                    Spacer()
+                    Button("Mostrar") { model.hiddenConversations[key] = nil }
+                        .buttonStyle(NexusPillStyle(compact: true))
+                }
+                .padding(.vertical, 8)
+                .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+            }
+        }
+        .padding(16)
+        .glassPanel(radius: 20)
+    }
+
     private var androidDndToggle: some View {
         Toggle("Não Perturbe no Android", isOn: Binding(
             get: { model.androidDnd?.dndEnabled == true },
@@ -1140,6 +1181,7 @@ struct Dashboard: View {
                                     .buttonStyle(NexusPillStyle(compact: true)).padding(.top, 4)
                             }
                         }
+                        noticeMenu(notice)
                         dismissNoticeButton(notice)
                     }
                     .padding(14)
@@ -1191,6 +1233,16 @@ struct Dashboard: View {
                                     .background(NexusPalette.hueColor(hue(for: key)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 Text(name).font(.system(size: 13)).lineLimit(1)
                                 Spacer()
+                                let hidden = model.hiddenContentApps.contains(key)
+                                Button { model.setContentHidden(!hidden, app: key) } label: {
+                                    Image(systemName: hidden ? "eye.slash.fill" : "eye")
+                                        .font(.system(size: 12)).foregroundStyle(hidden ? palette.accent : palette.faint)
+                                        .frame(width: 26, height: 26)
+                                }
+                                .buttonStyle(.plain)
+                                .help(hidden ? "Mostrar o conteúdo de \(name)" : "Ocultar o conteúdo de \(name)")
+                                .accessibilityLabel(hidden ? "Mostrar o conteúdo de \(name)" : "Ocultar o conteúdo de \(name)")
+                                .disabled(model.blockedApps.contains(key))
                                 GlassToggle(isOn: Binding(
                                     get: { !model.blockedApps.contains(key) },
                                     set: { if $0 { model.blockedApps.remove(key) } else { model.blockedApps.insert(key) } }), label: name)
@@ -1198,9 +1250,12 @@ struct Dashboard: View {
                             .padding(.vertical, 8)
                             .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
                         }
+                        Text("O olho oculta só o texto: a notificação chega com o nome do app.")
+                            .font(.system(size: 11.5)).foregroundStyle(palette.muted).padding(.top, 4)
                     }
                     .padding(16)
                     .glassPanel(radius: 20)
+                    if !model.hiddenConversations.isEmpty { hiddenConversationsPanel }
                 }
             }
             .frame(width: sideBySide ? 300 : nil)
