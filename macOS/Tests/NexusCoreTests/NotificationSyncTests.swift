@@ -236,6 +236,22 @@ final class NotificationSyncTests: XCTestCase {
         XCTAssertEqual(sync.notices.first { $0.remoteID == "w2" }?.body, "reunião às 10")
     }
 
+    @MainActor func testANoticeSilentOnThePhoneIsListedButNeverAnnounced() {
+        let sync = NotificationSync(); sync.enabled = true; sync.hideContent = false
+        sync.style = .custom
+        var banners: [String] = []
+        sync.showCustomBanner = { banners.append($0.body) }
+        var checking = notice("wa", at: nowMillis, text: "Procurando mensagens")
+        checking.silent = true
+        sync.handle(checking, peer: "phone")
+        var removed = Message("noticeRemoved")
+        removed.id = "wa"
+        sync.handle(removed, peer: "phone")
+        sync.handle(checking, peer: "phone")
+        XCTAssertTrue(banners.isEmpty)
+        XCTAssertEqual(sync.notices.first?.body, "Procurando mensagens")
+    }
+
     @MainActor func testQuietUpdatesChangeTheListWithoutANewBanner() {
         let sync = NotificationSync(); sync.enabled = true; sync.hideContent = false
         sync.style = .custom

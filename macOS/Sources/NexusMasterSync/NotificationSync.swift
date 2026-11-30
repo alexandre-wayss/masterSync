@@ -185,7 +185,8 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         notices.removeAll { $0.id == id }
         notices.append(entry)
         notices.sort(by: newestFirst)
-        guard !quiet, change else { return }
+        // What is silent on the phone stays silent here: it is listed, never announced.
+        guard !quiet, change, message.silent != true else { return }
         if style == .custom {
             showCustomBanner?(entry)
             return
