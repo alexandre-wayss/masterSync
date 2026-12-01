@@ -1,6 +1,8 @@
 package com.nexus.mastersync.services
 
 import android.Manifest
+import android.app.PendingIntent
+import android.net.Uri
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
@@ -20,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -31,6 +34,15 @@ class RemoteGallery(
     private val send: (String, JSONObject) -> Boolean,
     private val transfers: TransferQueue
 ) {
+    // Bound only while the Android activity is visible. The system request needs an activity result.
+    var launchTrash: (suspend (PendingIntent) -> Boolean)? = null
+
+    fun supportsTrash(): Boolean = Build.VERSION.SDK_INT >= 31
+
+    fun canTrash(): Boolean = Build.VERSION.SDK_INT >= 31 && available() &&
+        (if (Build.VERSION.SDK_INT >= 33) granted(Manifest.permission.READ_MEDIA_IMAGES)
+         else granted(Manifest.permission.READ_EXTERNAL_STORAGE)) && MediaStore.canManageMedia(context)
+
     private val worker = CoroutineScope(Dispatchers.IO.limitedParallelism(1) + SupervisorJob())
     private val syncState = context.getSharedPreferences("gallery-sync-cursor", Context.MODE_PRIVATE)
     private val handler = Handler(Looper.getMainLooper())
@@ -93,6 +105,18 @@ class RemoteGallery(
     fun receive(peer: String, message: JSONObject, filesEnabled: Boolean) = worker.launch {
         if (!approved(peer)) return@launch
         val id = message.optString("id")
+        if (message.optString("type") == "galleryTrash") {
+            if (!Wire.validID(id)) return@launch
+            val result = try {
+                trash(peer, message)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                trashStatus("O Android não conseguiu concluir a operação. Atualize a galeria antes de tentar novamente.")
+            }
+            if (approved(peer)) send(peer, result.put("id", id))
+            return@launch
+        }
         val transferId = message.optString("transferId").takeIf(Wire::validID)
         if (!available()) {
             send(peer, status(id, "Autorize o acesso à galeria no Android.", transferId))
@@ -127,6 +151,61 @@ class RemoteGallery(
         }
         transferId?.let { result.put("transferId", it) }
         if (approved(peer) && available()) send(peer, result.put("id", id))
+    }
+
+    private suspend fun trash(peer: String, message: JSONObject): JSONObject {
+        if (Build.VERSION.SDK_INT < 31 || !canTrash()) {
+            return trashStatus("Autorize o gerenciamento de mídias no masterSync do Android.")
+        }
+        val requested = message.optJSONArray("mediaIds")
+            ?.takeIf { it.length() in 1..100 } ?: return trashStatus("Selecione de 1 a 100 fotos.")
+        val ids = (0 until requested.length()).map { index ->
+            val value = requested.opt(index) as? String
+            value?.toLongOrNull()?.takeIf { it > 0 && it.toString() == value }
+                ?: return trashStatus("A seleção contém uma foto inválida.")
+        }.distinct()
+        val photos = ids.map { id ->
+            // Resolve only image rows and use the actual volume. Paths and URIs never come from the Mac.
+            photoUri(id) ?: return trashStatus("Uma das fotos não está disponível. Atualize a galeria.")
+        }
+        val response = withContext(Dispatchers.Main) {
+            if (!approved(peer) || !canTrash()) return@withContext null
+            val launch = launchTrash ?: return@withContext null
+            launch(MediaStore.createTrashRequest(context.contentResolver, photos, true))
+        }
+        if (response == null) return trashStatus("Abra o masterSync no Android e tente novamente.")
+        if (!response) return trashStatus("O Android não confirmou a operação. Atualize a galeria antes de tentar novamente.")
+        val moved = JSONArray()
+        ids.zip(photos).forEach { (id, uri) ->
+            val verified = runCatching { isTrashed(uri) }.getOrDefault(false)
+            if (verified) moved.put(id.toString())
+        }
+        return Wire.message("galleryTrashResult").put("mediaIds", moved).put("message",
+            if (moved.length() == ids.size) "Fotos movidas para a lixeira do Android."
+            else "Algumas fotos não foram confirmadas na lixeira. Atualize a galeria.")
+    }
+
+    private fun trashStatus(text: String): JSONObject =
+        Wire.message("galleryTrashResult").put("mediaIds", JSONArray()).put("message", text)
+
+    private fun photoUri(id: Long): Uri? {
+        val args = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "_id = ? AND media_type = ?")
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                arrayOf(id.toString(), MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString()))
+        }
+        val volume = context.contentResolver.query(collection, arrayOf(MediaStore.MediaColumns.VOLUME_NAME), args, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) null
+                else cursor.getString(0).takeUnless { cursor.moveToNext() }
+            } ?: return null
+        return ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id)
+    }
+
+    private fun isTrashed(uri: Uri): Boolean {
+        val args = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY) }
+        return context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.IS_TRASHED), args, null)
+            ?.use { it.moveToFirst() && it.getInt(0) == 1 } == true
     }
 
     private fun status(id: String, text: String, transferId: String?) =

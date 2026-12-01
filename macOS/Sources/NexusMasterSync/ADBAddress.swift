@@ -54,7 +54,10 @@ enum ADBCableSetup {
     nonisolated static func plan(devicesOutput: String) -> Plan {
         let cable = devicesOutput.split(whereSeparator: \.isNewline).compactMap { line -> (String, String)? in
             let fields = line.split(whereSeparator: \.isWhitespace)
-            guard fields.count >= 2, !fields[0].contains(":"), fields[0] != "List" else { return nil }
+            // Wi-Fi transports are "host:port" or, with wireless debugging, an mDNS name such as
+            // "adb-SERIAL-xxxx._adb-tls-connect._tcp": neither is the cable.
+            guard fields.count >= 2, !fields[0].contains(":"), !fields[0].contains("._adb"),
+                  fields[0] != "List" else { return nil }
             return (String(fields[0]), String(fields[1]))
         }
         let ready = cable.filter { $0.1 == "device" }

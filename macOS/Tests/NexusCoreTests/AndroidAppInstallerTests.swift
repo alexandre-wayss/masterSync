@@ -38,4 +38,16 @@ final class AndroidAppInstallerTests: XCTestCase {
         XCTAssertTrue(AndroidAppInstaller.hasDirectApp(packageList: "package:com.whatsapp\npackage:com.nexus.mastersync.direct\n"))
         XCTAssertFalse(AndroidAppInstaller.hasDirectApp(packageList: "package:com.nexus.mastersync\n"))
     }
+
+    func testDownloadPercentIsWholeAndUnknownWithoutSize() {
+        XCTAssertNil(AndroidAppInstaller.percent(received: 10, expected: -1))
+        XCTAssertEqual(AndroidAppInstaller.percent(received: 0, expected: 200), 0)
+        XCTAssertEqual(AndroidAppInstaller.percent(received: 99, expected: 200), 49)
+        XCTAssertEqual(AndroidAppInstaller.percent(received: 200, expected: 200), 100)
+    }
+
+    func testTheCompleteAppOpensInItsQrReader() {
+        XCTAssertEqual(AndroidAppInstaller.openForPairingCommand,
+                       "am start -n com.nexus.mastersync/com.nexus.mastersync.MainActivity --ez read-qr true")
+    }
 }

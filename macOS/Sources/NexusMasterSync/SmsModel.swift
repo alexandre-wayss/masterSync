@@ -57,6 +57,8 @@ enum SmsFormat {
 /// SMS conversations and messages of the connected phone. Nothing is stored on disk; it lives for the session.
 @MainActor
 final class SmsModel: ObservableObject {
+    var didReceiveSMS: (() -> Void)?
+    var didFindCode: ((String) -> Void)?
     static let maxText = 1000
 
     @Published private(set) var threads: [SmsThread] = []
@@ -109,6 +111,11 @@ final class SmsModel: ObservableObject {
         message.id = id
         message.offset = 0
         send?(message)
+    }
+
+    /// Clears the unread mark of every conversation (local to the Mac; the phone keeps its own).
+    func markAllRead() {
+        for index in threads.indices { threads[index].unread = 0 }
     }
 
     func open(_ thread: String) {
@@ -212,5 +219,13 @@ final class SmsModel: ObservableObject {
                                      unread: entry.outgoing || viewing ? 0 : 1, count: 1))
         }
         threads.sort { $0.date > $1.date }
+        if isNew, !entry.outgoing {
+            didReceiveSMS?()
+            let age = Date.now.timeIntervalSince1970 - Double(entry.date) / 1000
+            // Only a live, recent incoming SMS can replace the Mac clipboard.
+            if (0...180).contains(age), let code = OtpCode.find(in: entry.body) {
+                didFindCode?(code)
+            }
+        }
     }
 }

@@ -12,6 +12,17 @@ final class ADBCableSetupTests: XCTestCase {
         XCTAssertEqual(ADBCableSetup.plan(devicesOutput: output), .noPhone)
     }
 
+    func testWirelessDebuggingEntriesOfTheSamePhoneAreNotASecondCable() {
+        let output = """
+        List of devices attached
+        RQCW308WKPA\tdevice
+        192.168.0.217:5555\tdevice
+        adb-RQCW308WKPA-ekE4CI._adb-tls-connect._tcp\tdevice
+
+        """
+        XCTAssertEqual(ADBCableSetup.plan(devicesOutput: output), .ready(serial: "RQCW308WKPA"))
+    }
+
     func testAnUnauthorizedPhoneTellsThePersonToAllowDebugging() {
         let output = "List of devices attached\nRQCW308WKPA\tunauthorized\n"
         guard case .needsAuthorization(let message) = ADBCableSetup.plan(devicesOutput: output) else { return XCTFail("esperava needsAuthorization") }

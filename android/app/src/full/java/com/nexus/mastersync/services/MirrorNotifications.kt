@@ -1,5 +1,7 @@
 package com.nexus.mastersync.services
 
+import com.nexus.mastersync.ui.sculpture.SculptureEvent
+import com.nexus.mastersync.ui.sculpture.SculptureSignals
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -186,8 +188,10 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
             if (forwarded.remove(id) != null) remove(id)
             return
         }
-        if (nexus.client.send(message)) forwarded[id] = sbn
-        else if (nexus.supportsNoticeSync) handler.postDelayed(retryRefresh, 500)
+        if (nexus.client.send(message)) {
+            forwarded[id] = sbn
+            SculptureSignals.emit(SculptureEvent.Notice)
+        } else if (nexus.supportsNoticeSync) handler.postDelayed(retryRefresh, 500)
     }
 
     private fun entry(sbn: StatusBarNotification): JSONObject? {
@@ -216,7 +220,9 @@ class MirrorNotifications : NotificationListenerService(), NotificationRelay {
         if (!nexus.options.value.hideNotifications) {
             val text = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
                 .mapNotNull { extras.getCharSequence(it)?.toString() }.joinToString(" ").take(1000)
-            com.nexus.mastersync.services.OtpCode.find(text)?.let { message.put("code", it) }
+            OtpCode.find(text)?.let { code ->
+                message.put("code", code).put("codeDetectionRevision", 2)
+            }
         }
         val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
         val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()

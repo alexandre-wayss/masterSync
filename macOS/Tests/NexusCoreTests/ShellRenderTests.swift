@@ -38,6 +38,14 @@ final class ShellRenderTests: XCTestCase {
         return image
     }
 
+    func testMenuBarPanelRendersInBothSchemes() throws {
+        let model = NexusModel()
+        for scheme in [ColorScheme.dark, .light] {
+            let view = MenuBarPanel(model: model, open: { _ in }, quit: {})
+            _ = try render(view, name: "painel-barra-de-menu", scheme: scheme, width: 312, height: 426)
+        }
+    }
+
     func testSidebarRendersInBothSchemes() throws {
         let model = NexusModel()
         for scheme in [ColorScheme.dark, .light] {
@@ -45,6 +53,25 @@ final class ShellRenderTests: XCTestCase {
                                    name: "barra-lateral", scheme: scheme, width: 244, height: 790)
             XCTAssertEqual(image.size.width, 244, accuracy: 1)
             XCTAssertEqual(image.size.height, 790, accuracy: 1)
+        }
+    }
+
+    func testEditorialCustomBannerRendersWithAndWithoutReply() throws {
+        let notice = NotificationSync.Notice(id: "fixture", peer: "android", remoteID: "fixture", app: "Conversa",
+            group: NotificationSync.chatGroup, title: "Marina", body: "Já terminei de revisar. Posso te ligar daqui a pouco?",
+            date: .now, canReply: true, canDismiss: true, icon: nil)
+        for scheme in [ColorScheme.dark, .light] {
+            let state = NoticeBannerState()
+            state.items = [notice]
+            state.schemeOverride = scheme
+            state.started[notice.id] = .now
+            let backdrop = Color(white: scheme == .dark ? 0.10 : 0.92)
+            _ = try render(NoticeBannerView(state: state, measuring: true).background(backdrop),
+                           name: "aviso-editorial", scheme: scheme, width: 388, height: 182)
+            state.replying = notice.id
+            state.draft = "Pode sim."
+            _ = try render(NoticeBannerView(state: state, measuring: true).background(backdrop),
+                           name: "aviso-editorial-resposta", scheme: scheme, width: 388, height: 194)
         }
     }
 
@@ -63,7 +90,8 @@ final class ShellRenderTests: XCTestCase {
             name: "Pixel 9 Pro", active: connected, battery: connected ? 82 : nil, charging: connected,
             controls: QuickControls.items(QuickControls.Inputs(phoneName: "Pixel 9 Pro", online: connected, dndAllowed: true, dndEnabled: false,
                 canFind: true, controlsAvailable: true, torch: false, torchAvailable: true, ringer: "normal", hasADB: connected)),
-            notices: connected ? sampleNotices() : [], recent: connected ? (0..<5).map { OverviewPhoto(id: "\($0)", image: gradient($0), isVideo: $0 == 3) } : [])
+            notices: connected ? sampleNotices() : [], recent: connected ? (0..<5).map { OverviewPhoto(id: "\($0)", image: gradient($0), isVideo: $0 == 3) } : [],
+            sculpture: EditorialSculptureState(active: connected))
     }
 
     private func gradient(_ index: Int) -> NSImage {
@@ -93,7 +121,8 @@ final class ShellRenderTests: XCTestCase {
     func testOverviewRendersConnectedAndDisconnected() throws {
         for scheme in [ColorScheme.dark, .light] {
             for connected in [true, false] {
-                let view = OverviewScreen(data: overviewData(connected: connected), actions: OverviewActions(), extras: AnyView(EmptyView()))
+                let view = OverviewScreen(data: overviewData(connected: connected), actions: OverviewActions(), extras: AnyView(EmptyView()),
+                                          availableWidth: 944, availableHeight: 600)
                 let image = try render(view, name: "visao-geral-\(connected ? "conectado" : "desconectado")", scheme: scheme, width: 944, height: 700)
                 XCTAssertEqual(image.size.width, 944, accuracy: 1)
             }
@@ -102,7 +131,17 @@ final class ShellRenderTests: XCTestCase {
 
     func testOverviewRendersInANarrowWindow() throws {
         _ = try render(OverviewScreen(data: overviewData(connected: true), actions: OverviewActions(), extras: AnyView(EmptyView())),
-                       name: "visao-geral-estreita", scheme: .dark, width: 484, height: 900)
+                       name: "visao-geral-estreita", scheme: .dark, width: 484, height: 1040)
+    }
+
+    func testOverviewKeepsTransferFeedbackWithStaticSculpture() throws {
+        var data = overviewData(connected: true)
+        data.sculpture.transfer = EditorialSculptureState.Transfer(
+            FileTransfers.Progress(id: "photo", name: "Fotos da viagem.zip", peer: "android",
+                                   sending: false, size: 100, offset: 68))
+        let view = OverviewScreen(data: data, actions: OverviewActions(), extras: AnyView(EmptyView()),
+                                  availableWidth: 1_000, availableHeight: 610)
+        _ = try render(view, name: "escultura-estatica-com-transferencia", scheme: .dark, width: 1_000, height: 720)
     }
 
     // MARK: Whole window
@@ -200,7 +239,7 @@ final class ShellRenderTests: XCTestCase {
     }
 }
 
-/// The expanded player with a long queue, in a 520-point-high frame: Fechar must stay on screen.
+/// The expanded player with a long queue, in a 520-point-high frame: Recolher must stay on screen.
 private struct MiniPlayerFitProbe: View {
     var body: some View {
         var message = Message("mediaStatus")
@@ -211,7 +250,7 @@ private struct MiniPlayerFitProbe: View {
         return MiniPlayer(state: MediaPlayerState(message: message, receivedAt: .now), art: nil, phoneName: "Pixel", queue: queue,
                           queueActive: 1, output: .mac, connecting: false, canControl: true, canChooseOutput: true, expanded: true,
                           volume: 40, onVolume: { _ in }, onCommand: { _ in }, onSeek: { _ in }, onLike: { _ in }, onOpenQueue: {},
-                          onPick: { _ in }, onOutput: { _ in }, onToggleExpanded: {}, onClose: {}, maxHeight: 500)
+                          onPick: { _ in }, onOutput: { _ in }, onToggleExpanded: {}, maxHeight: 500)
     }
 }
 
@@ -244,7 +283,7 @@ extension ShellRenderTests {
         let player = MiniPlayer(state: MediaPlayerState(message: message, receivedAt: .now), art: nil, phoneName: "Pixel", queue: items,
                                 queueActive: 0, output: .mac, connecting: false, canControl: true, canChooseOutput: true, expanded: expanded,
                                 volume: 40, onVolume: { _ in }, onCommand: { _ in }, onSeek: { _ in }, onLike: { _ in }, onOpenQueue: {},
-                                onPick: { _ in }, onOutput: { _ in }, onToggleExpanded: {}, onClose: {}, maxHeight: maxHeight)
+                                onPick: { _ in }, onOutput: { _ in }, onToggleExpanded: {}, maxHeight: maxHeight)
         let renderer = ImageRenderer(content: MeasuringLayout(box: box) { player }.frame(width: 420, height: offered, alignment: .bottomTrailing))
         _ = renderer.nsImage
         return box.size.height
@@ -353,6 +392,67 @@ extension ShellRenderTests {
         }
     }
 
+    func testEditorialLayoutWithPinnedAppsAtCompactAndWideSizes() throws {
+        var data = overviewData(connected: true)
+        var actions = OverviewActions()
+        actions.control = {}
+        actions.sendFile = {}
+        actions.photo = {}
+        actions.scan = {}
+        data.pins = ["Câmera", "Fotos", "Mapas", "Mensagens", "Configurações do dispositivo"].enumerated().map { index, name in
+            AndroidApp(component: "com.example.pin\(index)/.Main", label: name)
+        }
+        // Widths are the usable overview area after the two 26-point window gutters.
+        for (name, width, viewport): (String, CGFloat, CGFloat) in [
+            ("compacta", 728, 440), ("media", 1000, 610), ("ampla", 1320, 760)
+        ] {
+            var fixture = data
+            if name == "ampla" { fixture.pins = Array(data.pins.prefix(1)) }
+            let view = OverviewScreen(data: fixture, actions: actions, extras: AnyView(EmptyView()),
+                                      availableWidth: width, availableHeight: viewport)
+            XCTAssertLessThanOrEqual(requestedWidth(view, offered: width), width + 0.5)
+            for scheme in [ColorScheme.light, .dark] {
+                _ = try render(view, name: "mesa-editorial-\(name)", scheme: scheme, width: width, height: width > 1_000 ? 930 : 830)
+            }
+        }
+    }
+
+    func testSculptureGroundShadowFadesIntoBothBackgrounds() throws {
+        for scheme in [ColorScheme.dark, .light] {
+            let view = EditorialSculpture(state: EditorialSculptureState(active: true))
+            let image = try render(view, name: "sombra-escultura", scheme: scheme, width: 420, height: 300)
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: XCTUnwrap(image.tiffRepresentation)))
+            let y = Int(Double(bitmap.pixelsHigh) * 0.948)
+            let center = try XCTUnwrap(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: y)?.usingColorSpace(.sRGB))
+            let edge = try XCTUnwrap(bitmap.colorAt(x: 3, y: y)?.usingColorSpace(.sRGB))
+            XCTAssertGreaterThan(abs(center.redComponent - edge.redComponent), 0.1)
+            XCTAssertEqual(edge.redComponent, scheme == .dark ? 0 : 1, accuracy: 0.02)
+        }
+    }
+
+    func testOverviewFitsTheShortViewportWithRecentActivity() throws {
+        // Allow for the toolbar, two navigation rows, an alert and the docked player.
+        let viewport = CGSize(width: 728, height: 365)
+        var data = overviewData(connected: true)
+        data.name = "Um dispositivo Android com nome muito comprido"
+        data.pins = (0..<10).map { AndroidApp(component: "com.example.pin\($0)/.Main", label: "Aplicativo fixado \($0)") }
+        data.sculpture.transfer = EditorialSculptureState.Transfer(
+            FileTransfers.Progress(id: "scan", name: "Página digitalizada.jpg", peer: "phone",
+                                   sending: false, size: 100, offset: 68))
+        var actions = OverviewActions()
+        actions.control = {}
+        actions.sendFile = {}
+        actions.photo = {}
+        actions.scan = {}
+        let view = OverviewScreen(data: data, actions: actions, extras: AnyView(EmptyView()),
+                                  availableWidth: viewport.width, availableHeight: viewport.height)
+        XCTAssertLessThanOrEqual(requestedWidth(view, offered: viewport.width), viewport.width + 0.5)
+        for scheme in [ColorScheme.dark, .light] {
+            _ = try render(view, name: "vista-geral-sem-rolagem", scheme: scheme,
+                           width: viewport.width, height: viewport.height)
+        }
+    }
+
     func testAppsScreenNeverAsksForMoreWidthThanItIsOffered() {
         for offered: CGFloat in [484, 640] {
             XCTAssertLessThanOrEqual(requestedWidth(AppsScreen(data: appsData(loaded: true), actions: AppsScreenActions()), offered: offered),
@@ -360,11 +460,6 @@ extension ShellRenderTests {
         }
     }
 
-    func testWidthProbeMapsWidthToLayoutChoice() {
-        XCTAssertFalse(OverviewScreen.isWide(width: 0))
-        XCTAssertFalse(OverviewScreen.isWide(width: 859))
-        XCTAssertTrue(OverviewScreen.isWide(width: 860))
-    }
 }
 
 
@@ -413,6 +508,33 @@ extension ShellRenderTests {
                        name: "arquivos-sem-adb", scheme: .dark, width: 944, height: 520)
         _ = try render(FilesScreen(model: model, files: files, pixel: pixel, chooseFiles: {}), name: "arquivos-estreita",
                        scheme: .dark, width: 484, height: 900)
+    }
+
+    func testFilesBridgeRendersEveryTransferState() throws {
+        func state(_ status: FilesBridgeState.Status, _ headline: String, _ detail: String, _ thread: FilesThreadMode,
+                   error: Bool = false) -> FilesBridgeState {
+            FilesBridgeState(phone: "Pixel 9 Pro", status: status, headline: headline, detail: detail, detailIsError: error,
+                             thread: thread, macCaption: "~/Downloads/MasterSync", phoneCaption: "Download/MasterSync")
+        }
+        let choose = FilesBridgeActions(primary: ("Escolher arquivos", "plus", {}), secondary: [("Colar", {})])
+        let cases: [(String, FilesBridgeState, FilesBridgeActions, Bool)] = [
+            ("desconectado", state(.offline, "O Pixel 9 Pro está fora de alcance.", "Conecte o celular à mesma rede para enviar.", .offline),
+             FilesBridgeActions(primary: ("Escolher arquivos", "plus", nil), secondary: [("Abrir Dispositivos", {})]), false),
+            ("pronto", state(.connected, "Solte arquivos aqui para enviar ao Pixel 9 Pro.", "Direto pela rede local, sem nuvem.", .idle), choose, false),
+            ("arrastando", state(.connected, "Solte para enviar ao Pixel 9 Pro.", "Pastas viajam como .zip.", .targeting), choose, true),
+            ("enviando", state(.connected, "Apresentação Q4.key", "41,2 MB de 66,4 MB para o Pixel 9 Pro", .moving(fraction: 0.62, sending: true)), choose, false),
+            ("recebendo", state(.connected, "PXL_20261201_103344.mp4", "38,2 MB de 92 MB do Pixel 9 Pro", .moving(fraction: 0.41, sending: false)), choose, false),
+            ("concluida", state(.connected, "Contrato.pdf chegou ao Mac.", "184 KB verificados", .done(sending: false)),
+             FilesBridgeActions(primary: ("Abrir", nil, {}), secondary: [("Mostrar no Finder", {})]), false),
+            ("falha", state(.connected, "Fotos.zip não foi enviado.", "O celular ficou sem espaço livre.", .failed(at: 0.44, sending: true), error: true),
+             FilesBridgeActions(primary: ("Escolher de novo", "plus", {}), quiet: ("Dispensar", {})), false)
+        ]
+        for scheme in [ColorScheme.dark, .light] {
+            for (name, bridgeState, actions, targeting) in cases {
+                _ = try render(FilesBridge(state: bridgeState, actions: actions, targeting: targeting).padding(24),
+                               name: "arquivos-ponte-\(name)", scheme: scheme, width: 900, height: 230)
+            }
+        }
     }
 }
 

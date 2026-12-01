@@ -2,7 +2,7 @@ import AppKit
 import NexusCore
 import SwiftUI
 
-/// The dark viewer for one photo or video: the picture with arrows, and a side panel with details and actions.
+/// A focused photo and video stage with a filmstrip for the current library results.
 struct GalleryViewer: View {
     @ObservedObject var gallery: GalleryModel
     @ObservedObject var files: FileTransfers
@@ -13,23 +13,93 @@ struct GalleryViewer: View {
     let toggleFavorite: (MediaEntry) -> Void
     @Environment(\.colorScheme) private var scheme
 
-    // The viewer is dark in both appearances, like the design's lightbox.
-    private let ink = Color(red: 0.95, green: 0.96, blue: 0.97)
-    private let muted = Color(red: 0.95, green: 0.96, blue: 0.97).opacity(0.62)
-    private let fill = NexusPalette(scheme: .dark).fill
+    @State private var showsDetails = false
+    @FocusState private var viewerFocused: Bool
+
+    private var palette: NexusPalette { NexusPalette(scheme: scheme) }
+    private var muted: Color { palette.muted }
 
     var body: some View {
         if let current = gallery.preview {
-            HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                toolbar(current)
+                Divider()
                 stage(current)
-                details(current)
+                Divider()
+                filmstrip(current)
             }
-            .frame(minWidth: 860, idealWidth: 980, minHeight: 540, idealHeight: 640)
-            .background(Color(red: 0.063, green: 0.07, blue: 0.086))
-            .foregroundStyle(ink)
+            .frame(minWidth: 620, idealWidth: 980, minHeight: 450, idealHeight: 660)
+            .background(palette.canvas)
+            .foregroundStyle(palette.ink)
             .focusable()
+            .focused($viewerFocused)
+            .onAppear { viewerFocused = true }
             .onKeyPress(.leftArrow) { move(-1, from: current); return .handled }
             .onKeyPress(.rightArrow) { move(1, from: current); return .handled }
+        }
+    }
+
+    private func toolbar(_ current: GalleryModel.Preview) -> some View {
+        HStack(spacing: 10) {
+            Button { gallery.preview = nil } label: { Image(systemName: "xmark") }
+                .keyboardShortcut(.cancelAction).accessibilityLabel("Fechar").help("Fechar")
+            Text(current.item.name)
+                .font(.system(.callout, design: .monospaced).weight(.semibold))
+                .lineLimit(1).truncationMode(.middle)
+            if let position = GalleryNavigation.position(of: current.item.id, in: items) {
+                Text(position).font(.caption.monospacedDigit()).foregroundStyle(muted).fixedSize()
+            }
+            Spacer(minLength: 4)
+            primary(current)
+            secondary("Copiar", "doc.on.doc", enabled: copyable(current)) { copy(current) }
+            let favorite = isFavorite(current.item)
+            secondary(favorite ? "Remover das favoritas" : "Favoritar", favorite ? "heart.fill" : "heart", enabled: true) {
+                toggleFavorite(current.item)
+            }
+            Button { showsDetails.toggle() } label: { Image(systemName: "info.circle") }
+                .accessibilityLabel("Informações").help("Informações")
+                .popover(isPresented: $showsDetails, arrowEdge: .bottom) { details(current) }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    private func filmstrip(_ current: GalleryModel.Preview) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 8) {
+                    ForEach(items) { item in
+                        let active = item.id == current.item.id
+                        Button {
+                            if !active { gallery.open(item) }
+                            viewerFocused = true
+                        } label: {
+                            ZStack {
+                                palette.ink.opacity(0.07)
+                                if let image = gallery.thumbnails[item.id] {
+                                    Image(nsImage: image).resizable().scaledToFill().frame(width: 56, height: 54)
+                                } else {
+                                    Image(systemName: item.mime.hasPrefix("image/") ? "photo" : "play.rectangle")
+                                        .foregroundStyle(muted)
+                                }
+                            }
+                            .frame(width: 56, height: 54)
+                            .clipShape(.rect(cornerRadius: 4))
+                            .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(active ? palette.ink : palette.line, lineWidth: active ? 2 : 1) }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!item.mime.hasPrefix("image/") && !canTransfer && !gallery.hasOriginal(item))
+                        .accessibilityLabel(item.name)
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                        .help(item.name)
+                        .onAppear { gallery.thumbnail(item.id) }
+                        .id(item.id)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 74)
+            }
+            .onAppear { proxy.scrollTo(current.item.id, anchor: .center) }
+            .onChange(of: current.item.id) { _, id in proxy.scrollTo(id, anchor: .center) }
         }
     }
 
@@ -41,7 +111,7 @@ struct GalleryViewer: View {
 
     private func stage(_ current: GalleryModel.Preview) -> some View {
         ZStack {
-            content(current).padding(.horizontal, 64).padding(.vertical, 56)
+            content(current).padding(.horizontal, 58).padding(.vertical, 16)
             HStack {
                 arrow("chevron.left", "Foto anterior", enabled: GalleryNavigation.neighbour(of: current.item.id, in: items, step: -1) != nil) {
                     move(-1, from: current)
@@ -52,26 +122,13 @@ struct GalleryViewer: View {
                 }
             }.padding(.horizontal, 14)
         }
-        .overlay(alignment: .topLeading) {
-            HStack(spacing: 12) {
-                Button { gallery.preview = nil } label: {
-                    Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).frame(width: 32, height: 32).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityLabel("Fechar")
-                Text(current.item.name).font(.system(size: 13.5, weight: .semibold, design: .monospaced)).lineLimit(1)
-                if let position = GalleryNavigation.position(of: current.item.id, in: items) {
-                    Text(position).font(.system(size: 12.5)).foregroundStyle(muted)
-                }
-            }
-            .padding(.leading, 16).padding(.top, 14)
-        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func arrow(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
-                .frame(width: 40, height: 40).background(.white.opacity(0.12), in: Circle()).contentShape(Circle())
+                .frame(width: 40, height: 40).background(palette.ink.opacity(0.10), in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.25).accessibilityLabel(label)
     }
@@ -93,7 +150,7 @@ struct GalleryViewer: View {
                 } else {
                     ProgressView(current.fromTransfer ? "Preparando o original no Android…" : "Buscando a prévia…")
                 }
-            }.tint(fill)
+            }.tint(palette.accent)
         case .failed(let reason):
             Label(reason, systemImage: "exclamationmark.circle").foregroundStyle(muted)
         }
@@ -104,7 +161,6 @@ struct GalleryViewer: View {
     private func details(_ current: GalleryModel.Preview) -> some View {
         let item = current.item
         let date = (1...253_402_300_799).contains(item.at) ? Date(timeIntervalSince1970: Double(item.at)) : nil
-        let favorite = isFavorite(item)
         return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(date.map { $0.formatted(.dateTime.locale(Locale(identifier: "pt_BR")).day().month(.abbreviated)) } ?? "Sem data")
@@ -119,20 +175,9 @@ struct GalleryViewer: View {
                 row("Tipo", item.mime)
                 row("Álbum", item.album.isEmpty ? "—" : item.album)
             }
-            Spacer(minLength: 0)
-            VStack(spacing: 8) {
-                primary(current)
-                HStack(spacing: 8) {
-                    secondary("Copiar", "doc.on.doc", enabled: copyable(current)) { copy(current) }
-                    secondary(favorite ? "Favorita" : "Favoritar", favorite ? "heart.fill" : "heart", enabled: true) { toggleFavorite(item) }
-                }
-            }
         }
-        .padding(20)
-        .frame(width: 320)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.white.opacity(0.04))
-        .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
+        .padding(16)
+        .frame(width: 250)
     }
 
     private func row(_ label: String, _ value: String) -> some View {
@@ -142,7 +187,7 @@ struct GalleryViewer: View {
             Text(value).fontWeight(.medium).lineLimit(1)
         }
         .font(.system(size: 13)).padding(.vertical, 12)
-        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
     }
 
     @ViewBuilder private func primary(_ current: GalleryModel.Preview) -> some View {
@@ -163,13 +208,13 @@ struct GalleryViewer: View {
 
     private func actionButton(_ title: String, _ symbol: String, prominent: Bool, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(prominent ? Color(red: 0.024, green: 0.075, blue: 0.05) : ink)
-                .frame(maxWidth: .infinity).padding(.vertical, 11)
-                .background(prominent ? fill : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .contentShape(Rectangle())
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .foregroundStyle(prominent ? palette.accent : palette.ink)
         }
-        .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.45)
+        .disabled(!enabled)
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     private func copyable(_ current: GalleryModel.Preview) -> Bool {

@@ -67,6 +67,34 @@ final class GalleryRefreshTests: XCTestCase {
         XCTAssertEqual(gallery.items.map(\.id), ["2", "1"])
     }
 
+    func testTrashOnlyRemovesConfirmedPhotosFromTheRequestedBatch() throws {
+        let (gallery, _) = makeGallery()
+        gallery.select("phone", advanced: true, background: false, trashSupported: true, trashAllowed: true)
+        let photos = try XCTUnwrap(page(id: "", ids: [1, 2, 3]).media)
+        gallery.loadForSnapshot(items: photos, albums: [], thumbnails: [:])
+        var request: Message?
+        gallery.send = { _, message in
+            if message.type == "galleryTrash" { request = message }
+        }
+
+        gallery.trash(Array(photos.prefix(2)), deviceID: "phone")
+        let sent = try XCTUnwrap(request)
+        XCTAssertEqual(sent.mediaIds, ["1", "2"])
+        XCTAssertTrue(gallery.trashInProgress)
+
+        var result = Message("galleryTrashResult")
+        result.id = "unrelated"
+        result.mediaIds = ["1", "3"]
+        gallery.receive(result, from: "phone")
+        XCTAssertEqual(gallery.items.map(\.id), ["1", "2", "3"])
+
+        result.id = sent.id
+        gallery.receive(result, from: "phone")
+        XCTAssertEqual(gallery.items.map(\.id), ["2", "3"])
+        XCTAssertEqual(gallery.trashedIDs, ["1"])
+        XCTAssertFalse(gallery.trashInProgress)
+    }
+
     func testStalenessRule() {
         let now = Date(timeIntervalSince1970: 1000)
         XCTAssertTrue(GalleryModel.isStale(lastLoad: nil, now: now, maxAge: 20))

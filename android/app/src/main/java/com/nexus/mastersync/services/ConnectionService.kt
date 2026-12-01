@@ -30,7 +30,7 @@ class ConnectionService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(this, "connection")
             .setSmallIcon(R.drawable.ic_nexus)
-            .setContentTitle("Nexus masterSync ativo")
+            .setContentTitle("masterSync ativo")
             .setContentText("O MasterSync mantém a conexão com o Mac em segundo plano.")
             .setOngoing(true)
             .setContentIntent(open)

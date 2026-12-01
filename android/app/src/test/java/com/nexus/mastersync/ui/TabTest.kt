@@ -7,6 +7,11 @@ class TabTest {
     @Test fun restoresNewNames() =
         Tab.entries.forEach { assertEquals(it, Tab.restore(it.name)) }
 
+    @Test fun resourcesIsItsOwnTabBetweenHomeAndConversation() {
+        assertEquals(listOf(Tab.Home, Tab.Resources, Tab.Conversation, Tab.Connection), Tab.entries)
+        assertEquals(Tab.Resources, Tab.restore("Resources"))
+    }
+
     @Test fun restoresOldNames() {
         assertEquals(Tab.Conversation, Tab.restore("Share"))
         assertEquals(Tab.Connection, Tab.restore("Devices"))

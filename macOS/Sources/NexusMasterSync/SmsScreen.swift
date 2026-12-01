@@ -60,6 +60,10 @@ struct SmsScreen: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(palette.muted)
                 TextField("Buscar conversas", text: $search).textFieldStyle(.plain)
+                if sms.unreadTotal > 0 {
+                    Button { sms.markAllRead() } label: { Image(systemName: "checkmark.message") }
+                        .buttonStyle(.plain).foregroundStyle(palette.muted).accessibilityLabel("Ler tudo").help("Ler tudo")
+                }
                 Button { sms.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.plain).foregroundStyle(palette.muted).accessibilityLabel("Atualizar").help("Atualizar")
             }

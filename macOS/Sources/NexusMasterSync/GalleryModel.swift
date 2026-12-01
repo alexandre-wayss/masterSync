@@ -97,11 +97,49 @@ final class GalleryModel: ObservableObject {
     private var originals: [String: URL] = [:]
     var send: ((String, Message) -> Void)?
 
-    func select(_ peer: String?, advanced: Bool, background: Bool) {
+    static let trashLimit = 100
+    @Published private(set) var trashSupported = false
+    @Published private(set) var trashAllowed = false
+    @Published private(set) var trashInProgress = false
+    @Published private(set) var trashFeedback: String?
+    @Published private(set) var trashedIDs: Set<String> = []
+    private var trashRequests: [String: (id: String, photos: Set<String>)] = [:]
+    private var trashedByPeer: [String: Set<String>] = [:]
+
+    func trash(_ photos: [MediaEntry], deviceID: String) {
+        guard let peer, peer == deviceID, let send, trashAllowed, trashRequests[peer] == nil,
+              (1...Self.trashLimit).contains(photos.count),
+              photos.allSatisfy({ $0.mime.hasPrefix("image/") && Int64($0.id).map { $0 > 0 } == true }) else { return }
+        let request = Wire.id()
+        let ids = Set(photos.map(\.id))
+        trashRequests[peer] = (request, ids)
+        trashFeedback = nil
+        trashInProgress = true
+        var message = Message("galleryTrash")
+        message.id = request
+        message.mediaIds = ids.sorted()
+        send(peer, message)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(35))
+            guard trashRequests[peer]?.id == request else { return }
+            trashRequests[peer] = nil
+            guard self.peer == peer else { return }
+            trashInProgress = false
+            trashFeedback = "O Android não respondeu. Atualize a galeria antes de tentar novamente."
+            refresh()
+        }
+    }
+
+    func select(_ peer: String?, advanced: Bool, background: Bool, trashSupported: Bool = false, trashAllowed: Bool = false) {
+        if self.trashSupported != trashSupported { self.trashSupported = trashSupported }
+        if self.trashAllowed != trashAllowed { self.trashAllowed = trashAllowed }
         if self.advanced != advanced { self.advanced = advanced }
         if backgroundConnection != background { backgroundConnection = background }
         guard self.peer != peer else { return }
         self.peer = peer
+        trashInProgress = peer.map { trashRequests[$0] != nil } ?? false
+        trashFeedback = nil
+        trashedIDs = peer.flatMap { trashedByPeer[$0] } ?? []
         reload?.cancel()
         albums = []
         items = []
@@ -259,13 +297,38 @@ final class GalleryModel: ObservableObject {
         if preview?.id == id { preview?.content = .failed(reason) }
     }
 
+    private func receiveTrashResult(_ message: Message, from peer: String) {
+        guard let request = trashRequests[peer], request.id == message.id else { return }
+        let confirmed = request.photos.intersection(message.mediaIds ?? [])
+        trashRequests[peer] = nil
+        if !confirmed.isEmpty { trashedByPeer[peer, default: []].formUnion(confirmed) }
+        guard self.peer == peer else { return }
+        trashInProgress = false
+        trashFeedback = message.message.map { Wire.visible($0, limit: 180) }
+        guard !confirmed.isEmpty else { return }
+        trashedIDs = trashedByPeer[peer] ?? []
+        items.removeAll { confirmed.contains($0.id) }
+        for id in confirmed { thumbnails[id] = nil }
+        if let preview, confirmed.contains(preview.item.id) { self.preview = nil }
+        refresh()
+    }
+
     func receive(_ message: Message, from peer: String) {
+        if message.type == "galleryTrashResult" {
+            receiveTrashResult(message, from: peer)
+            return
+        }
         guard self.peer == peer else { return }
         switch message.type {
         case "galleryPage":
             guard let request, request == message.id, let media = message.media, media.count <= 24 else { return }
             self.request = nil
             loading = false
+            let restored = trashedIDs.intersection(media.map(\.id))
+            if !restored.isEmpty {
+                trashedIDs.subtract(restored)
+                trashedByPeer[peer] = trashedIDs
+            }
             if replacing {
                 replacing = false
                 var seen = Set<String>()

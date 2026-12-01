@@ -31,6 +31,7 @@ struct MenuBarPanel: View {
     @AppStorage("android-launcher-pins") private var storedPins = Data()
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openWindow) private var openWindow
+    @State private var showsDetails = false
 
     private var palette: NexusPalette { NexusPalette(scheme: scheme) }
 
@@ -41,13 +42,23 @@ struct MenuBarPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             phone
             controls
-            tiles
-            notices
-            apps
-            clipboard
+            Divider()
+            actions
+            DisclosureGroup("Mais detalhes", isExpanded: $showsDetails) {
+                VStack(alignment: .leading, spacing: 12) {
+                    notices
+                    Divider()
+                    apps
+                    Divider()
+                    clipboard
+                }
+                .padding(.top, 8)
+            }
+            .font(.system(size: 12, weight: .semibold))
+            Divider()
             if model.screen.inAppControl || model.screen.sharing || model.screen.usbActive { sessions }
             HStack(spacing: 8) {
                 button("Enviar arquivo…", prominent: false) { sendFile() }
@@ -58,15 +69,18 @@ struct MenuBarPanel: View {
                 .frame(maxWidth: .infinity)
         }
         .padding(14)
-        .frame(width: 340, alignment: .leading)
-        .background { NexusBackdrop() }
+        .frame(width: 312, alignment: .leading)
+        .background(palette.canvas)
         .foregroundStyle(palette.ink)
-        .toggleStyle(GlassToggleStyle())
     }
 
     private var phone: some View {
         HStack(spacing: 12) {
-            IconBadge(systemName: "iphone", size: 40)
+            Image(systemName: "iphone")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(EditorialAccent.blue.color(in: scheme))
+                .frame(width: 32, height: 36)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.selected?.name ?? "Nenhum celular").font(.system(size: 14, weight: .bold)).lineLimit(1)
                 Text(model.selected == nil ? "Pareie um Android para começar"
@@ -81,15 +95,15 @@ struct MenuBarPanel: View {
         }
     }
 
-    private var tiles: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            tile("document.on.clipboard", "Transferência", model.clipboardSyncActive ? "Sincronizando" : "Pausada", on: model.clipboardSyncActive) {
+    private var actions: some View {
+        VStack(spacing: 2) {
+            actionRow("document.on.clipboard", "Área de transferência", model.clipboardSyncActive ? "Sincronizando" : "Pausada", on: model.clipboardSyncActive) {
                 model.setClipboardSync(!model.clipboardSyncActive)
             }
-            tile("bell", "Notificações", model.notificationsEnabled ? "Espelhando" : "Desligadas", on: model.notificationsEnabled) {
+            actionRow("bell", "Notificações", model.notificationsEnabled ? "Espelhando" : "Desligadas", on: model.notificationsEnabled) {
                 model.notificationsEnabled.toggle()
             }
-            tile("cast", "Espelhar", model.screen.sharing ? "Ao vivo" : "Abre a janela", on: model.screen.sharing, enabled: model.screen.sharing || model.canMirror) {
+            actionRow("cast", "Espelhar", model.screen.sharing ? "Ao vivo" : "Abre a janela", on: model.screen.sharing, enabled: model.screen.sharing || model.canMirror) {
                 if model.screen.sharing { model.screen.end() } else {
                     model.requestMirror()
                     DockPresenceController.shared.showDockIcon()
@@ -97,12 +111,12 @@ struct MenuBarPanel: View {
                     NSApp.activate(ignoringOtherApps: true)
                 }
             }
-            tile("speaker.wave.2", "Ouvir som", model.screen.audioOnlyActive ? "Tocando no Mac" : "Do celular no Mac", on: model.screen.audioOnlyActive,
+            actionRow("speaker.wave.2", "Ouvir som", model.screen.audioOnlyActive ? "Tocando no Mac" : "Do celular no Mac", on: model.screen.audioOnlyActive,
                  enabled: model.active) { toggleAudio() }
-            tile("cursorarrow.rays", "Controlar", (model.screen.inAppControl || model.screen.usbActive) ? "Em andamento" : "Abrir", on: model.screen.inAppControl) {
+            actionRow("cursorarrow.rays", "Controlar", (model.screen.inAppControl || model.screen.usbActive) ? "Em andamento" : "Abrir", on: model.screen.inAppControl) {
                 open(.remote)
             }
-            tile("document.viewfinder", "Digitalizar", "Câmera do celular", on: false, enabled: model.active) { model.requestScan() }
+            actionRow("document.viewfinder", "Digitalizar", "Câmera do celular", on: false, enabled: model.canRequestScan) { model.requestScan() }
         }
     }
 
@@ -113,12 +127,13 @@ struct MenuBarPanel: View {
                 Button { model.pressQuickControl(item.kind) } label: {
                     Image(systemName: item.icon).font(.system(size: 14))
                         .foregroundStyle(item.isOn ? palette.accentInk : palette.ink)
-                        .frame(width: 38, height: 38)
-                        .background(item.isOn ? palette.fill : palette.panel2, in: Circle())
-                        .overlay { Circle().strokeBorder(palette.line) }
+                        .frame(width: 36, height: 34)
+                        .background(item.isOn ? palette.fill : palette.panel2, in: RoundedRectangle(cornerRadius: 7))
+                        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(palette.line) }
                         .opacity(item.isEnabled ? 1 : 0.45)
                 }
-                .buttonStyle(.plain).frame(maxWidth: .infinity)
+                .buttonStyle(EditorialTabStyle()).frame(maxWidth: .infinity)
+                .accessibilityAddTraits(item.isOn ? .isSelected : [])
                 .help(item.accessibilityLabel).accessibilityLabel(item.accessibilityLabel)
             }
         }
@@ -133,7 +148,7 @@ struct MenuBarPanel: View {
         let shown = MenuBarSummary.preview(peerNotices.map { (id: $0.id, date: $0.date) }, limit: 4).compactMap { byID[$0.id] }
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("NOTIFICAÇÕES").font(.system(size: 10.5, weight: .semibold)).tracking(0.7).foregroundStyle(palette.muted)
+                Text("Notificações").font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.muted)
                 Spacer()
                 if model.smsAvailable, model.sms.unreadTotal > 0 {
                     Button("\(model.sms.unreadTotal) SMS não lidos") { open(.sms) }
@@ -172,7 +187,7 @@ struct MenuBarPanel: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
-                .glassPanel(radius: 14)
+
             }
         }
     }
@@ -195,33 +210,27 @@ struct MenuBarPanel: View {
         if panel.runModal() == .OK { _ = model.sendItems(panel.urls) }
     }
 
-    private func tile(_ icon: String, _ title: String, _ state: String, on: Bool, enabled: Bool = true,
-                      action: @escaping () -> Void) -> some View {
+    private func actionRow(_ icon: String, _ title: String, _ state: String, on: Bool, enabled: Bool = true,
+                           action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).font(.system(size: 14))
-                    .foregroundStyle(on ? palette.accentInk : palette.ink)
-                    .frame(width: 30, height: 30)
-                    .background(on ? palette.fill : palette.panel2, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(state).font(.system(size: 10.5)).foregroundStyle(palette.muted).lineLimit(1)
-                }
-                Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 13)).frame(width: 20)
+                    .foregroundStyle(on ? EditorialAccent.green.color(in: scheme) : palette.muted)
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 5)
+                Text(state).font(.system(size: 11)).foregroundStyle(palette.muted).lineLimit(1)
             }
-            .padding(10)
-            .background(on ? palette.accentSurface : palette.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.line) }
+            .frame(minHeight: 29).padding(.horizontal, 4)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.5)
+        .buttonStyle(EditorialTabStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.5)
         .accessibilityLabel(title).accessibilityValue(state)
     }
 
     private var apps: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("APPS FIXADOS").font(.system(size: 10.5, weight: .semibold)).tracking(0.7).foregroundStyle(palette.muted)
+                Text("Apps fixados").font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.muted)
                 Spacer()
                 Button("Todos") { open(.apps) }.buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(palette.accent)
             }
@@ -250,11 +259,11 @@ struct MenuBarPanel: View {
 
     private var clipboard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("ÁREA DE TRANSFERÊNCIA").font(.system(size: 10.5, weight: .semibold)).tracking(0.7).foregroundStyle(palette.muted)
+            Text("Área de transferência").font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.muted)
             ClipboardLatestRows(mac: model.clipboard.lastMac, android: model.clipboard.lastAndroid, lines: 2)
         }
         .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel(radius: 14)
+
     }
 
     private var sessions: some View {
@@ -269,9 +278,9 @@ struct MenuBarPanel: View {
     private func button(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.system(size: 12.5, weight: prominent ? .bold : .semibold))
-                .foregroundStyle(prominent ? palette.accentInk : palette.ink)
+                .foregroundStyle(prominent ? palette.canvas : palette.ink)
                 .frame(maxWidth: .infinity).padding(.vertical, 9)
-                .background(prominent ? palette.fill : palette.panel2, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .background(prominent ? palette.ink : palette.input, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay { if !prominent { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(palette.line) } }
         }.buttonStyle(.plain)
     }

@@ -44,6 +44,8 @@ import com.nexus.mastersync.services.ScanLibrary
 import com.nexus.mastersync.ui.NexusActions
 import com.nexus.mastersync.ui.components.Muted
 import com.nexus.mastersync.ui.components.NexusPanel
+import com.nexus.mastersync.ui.components.NexusSheet
+import com.nexus.mastersync.ui.components.NexusSwitch
 import com.nexus.mastersync.ui.components.Pill
 import com.nexus.mastersync.ui.components.SectionLabel
 import com.nexus.mastersync.ui.components.StepRow
@@ -51,6 +53,7 @@ import com.nexus.mastersync.ui.components.ToggleRow
 import com.nexus.mastersync.ui.features.Feature
 import com.nexus.mastersync.ui.features.FeatureId
 import com.nexus.mastersync.ui.features.StepAction
+import com.nexus.mastersync.ui.features.runStep
 import com.nexus.mastersync.ui.theme.LocalNexusColors
 import android.text.format.Formatter
 import androidx.compose.ui.platform.LocalContext
@@ -69,15 +72,8 @@ fun FeatureSheet(feature: Feature, nexus: NexusController, actions: NexusActions
     val options by nexus.options.collectAsStateWithLifecycle()
     var subpage by rememberSaveable(feature.id) { mutableStateOf<Subpage?>(null) }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    fun run(action: StepAction) = when (action) {
-        StepAction.OpenAppSettings -> actions.openAppSettings()
-        StepAction.OpenNotificationAccess -> actions.openNotificationAccess()
-        StepAction.RequestGallery -> actions.requestGallery()
-        StepAction.RequestSms -> actions.requestSms()
-        StepAction.ToggleBackground -> actions.toggleBackground()
-        StepAction.EnableFiles -> nexus.update(options.copy(files = true))
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = c.surface, contentColor = c.ink) {
+    fun run(action: StepAction) = runStep(action, nexus, options, actions)
+    NexusSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (subpage) {
@@ -96,13 +92,11 @@ fun FeatureSheet(feature: Feature, nexus: NexusController, actions: NexusActions
                 null -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(feature.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text(feature.title, style = MaterialTheme.typography.headlineSmall)
                             Muted(feature.summary)
                         }
-                        Switch(feature.enabled, { setFeatureEnabled(feature.id, it, nexus, options, actions) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = c.fill, checkedThumbColor = c.accentInk,
-                                uncheckedTrackColor = c.control, uncheckedThumbColor = c.muted, uncheckedBorderColor = c.border),
-                            modifier = Modifier.semantics { contentDescription = "Ligar ${feature.title}" })
+                        NexusSwitch(feature.enabled, { setFeatureEnabled(feature.id, it, nexus, options, actions) },
+                            Modifier.semantics { contentDescription = "Ligar ${feature.title}" })
                     }
                     SectionLabel("Para funcionar")
                     NexusPanel {
@@ -173,7 +167,7 @@ private fun FeatureOptions(feature: Feature, nexus: NexusController, options: Ne
                     Muted("Atualize o app do Mac para sincronizar imagens.")
                 }
                 HorizontalDivider(color = LocalNexusColors.current.control)
-                Text("Teclado Nexus (opcional)", style = MaterialTheme.typography.bodyLarge)
+                Text("Teclado masterSync (opcional)", style = MaterialTheme.typography.bodyLarge)
                 Muted(if (keyboard) "Selecionado: cópias seguem para o Mac com outro app em foco."
                     else "Envia cópias ao Mac sem abrir o MasterSync.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,6 +188,10 @@ private fun FeatureOptions(feature: Feature, nexus: NexusController, options: Ne
             ToggleRow("Enviar novas fotos e vídeos ao Mac", options.syncNewMedia,
                 { nexus.update(options.copy(syncNewMedia = it)) })
             Pill("Revisar fotos e vídeos", actions.requestGallery)
+            if (nexus.gallery.supportsTrash()) {
+                Muted("Autorize o gerenciamento de mídias uma vez para mover fotos para a lixeira pelo Mac.")
+                Pill("Gerenciar autorização da lixeira", actions.requestGalleryTrash)
+            }
         }
         FeatureId.Notifications -> {
             val apps by nexus.apps.collectAsStateWithLifecycle()

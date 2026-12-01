@@ -10,7 +10,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "NexusCore"),
-        .executableTarget(name: "NexusMasterSync", dependencies: ["NexusCore"]),
+        .executableTarget(name: "NexusMasterSync", dependencies: ["NexusCore"], resources: [.copy("EditorialAssets")]),
         .testTarget(name: "NexusCoreTests", dependencies: ["NexusCore", "NexusMasterSync"])
     ]
 )

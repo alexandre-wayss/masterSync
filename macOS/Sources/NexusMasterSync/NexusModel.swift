@@ -145,6 +145,7 @@ final class NexusModel: ObservableObject {
         noticeBanner.position = noticePosition
         noticeBanner.sound = noticeSound
         noticeBanner.animated = noticeAnimated
+        noticeBanner.theme = theme
     }
 
     /// Shows a sample card in the chosen style, position, sound and animation.
@@ -199,7 +200,12 @@ final class NexusModel: ObservableObject {
     @Published var blockedApps: Set<String> {
         didSet { preferences.set(Array(blockedApps), forKey: "blocked-apps"); updateNotifications(); notifications.removeAll(); refreshNotices() }
     }
-    @Published var theme: String { didSet { preferences.set(theme, forKey: "theme") } }
+    @Published var theme: String {
+        didSet {
+            preferences.set(theme, forKey: "theme")
+            if noticeStyle == .custom { noticeBanner.theme = theme }
+        }
+    }
     @Published var devicesShortcut: String { didSet { preferences.set(devicesShortcut, forKey: "shortcut-devices") } }
     @Published var filesShortcut: String { didSet { preferences.set(filesShortcut, forKey: "shortcut-files") } }
     @Published var galleryEnabled: Bool {
@@ -315,12 +321,23 @@ final class NexusModel: ObservableObject {
     let files: FileTransfers
     let pixelFiles = PixelFilesModel()
     let sms = SmsModel()
+    let sculptureEvents = PassthroughSubject<SculptureEvent, Never>()
+    let sculptureEntrance = SculptureEntrance()
     private var smsChanges: AnyCancellable?
     private var pixelSerial: String?
     private var codePopup = CodePopupController()
     @Published var codeAutofill = UserDefaults.standard.object(forKey: "code-autofill") as? Bool ?? true {
         didSet { UserDefaults.standard.set(codeAutofill, forKey: "code-autofill") }
     }
+    static let defaultInbox = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Nexus masterSync", isDirectory: true).appendingPathComponent("Inbox", isDirectory: true)
+
+    /// Chooses the folder for received files; nil goes back to the default one.
+    func setReceivedFolder(_ url: URL?) {
+        UserDefaults.standard.set(url?.path, forKey: "received-folder")
+        files.setReceivedDirectory(url ?? Self.defaultInbox)
+    }
+
     @Published var openOnReceive = UserDefaults.standard.bool(forKey: "open-on-receive") {
         didSet { UserDefaults.standard.set(openOnReceive, forKey: "open-on-receive") }
     }
@@ -349,7 +366,9 @@ final class NexusModel: ObservableObject {
             .appendingPathComponent("Nexus masterSync", isDirectory: true)
         clipboard = ClipboardSync(file: base.appendingPathComponent("clipboard.json"))
         let relay = relay
-        files = FileTransfers(storage: base.appendingPathComponent("Inbox", isDirectory: true)) { peer, message in
+        let defaultInbox = base.appendingPathComponent("Inbox", isDirectory: true)
+        let chosenInbox = UserDefaults.standard.string(forKey: "received-folder").map { URL(fileURLWithPath: $0, isDirectory: true) }
+        files = FileTransfers(storage: chosenInbox ?? defaultInbox, history: defaultInbox) { peer, message in
             relay.forward?(peer, message)
         }
         if let saved = preferences.data(forKey: "chat-history"),
@@ -369,7 +388,14 @@ final class NexusModel: ObservableObject {
         filesShortcut = preferences.string(forKey: "shortcut-files") ?? "f"
         relay.forward = { [weak self] in self?.server?.send($1, to: $0) }
         clipboard.recordHistory = historyEnabled
-        adbClipboard.receive = { [weak self] event in self?.clipboard.receive(event) }
+        adbClipboard.receive = { [weak self] event in
+            guard let self, clipboard.receive(event) else { return }
+            if let peer = adbClipboard.wirelessDevice?.peerID, adbClipboard.transport == .wifi {
+                signalSculpture(.clipboard, from: peer)
+            } else if adbClipboard.transport == .usb, section == .overview {
+                sculptureEvents.send(.clipboard)
+            }
+        }
         adbClipboard.hostProvider = { [weak self] device in
             device.peerID.flatMap { self?.server?.host(of: $0) }
         }
@@ -401,13 +427,26 @@ final class NexusModel: ObservableObject {
             self?.receiveInstantPhoto(file)
             self?.receiveScanPaste(file)
         }
-        files.didFail = { [weak self] id, peer, reason in self?.gallery.transferFailed(id, from: peer, reason: reason) }
+        files.didFail = { [weak self] id, peer, reason in
+            self?.gallery.transferFailed(id, from: peer, reason: reason)
+            self?.signalSculpture(.error, from: peer)
+        }
+        files.didComplete = { [weak self] peer, offer, sending in
+            self?.signalSculpture(!sending && offer.isScanPage ? .scanReceived : .transferComplete, from: peer)
+        }
+        notifications.didReceiveNotice = { [weak self] peer in self?.signalSculpture(.notice, from: peer) }
+        sms.didFindCode = { [weak self] code in self?.receiveCode(code, from: "SMS") }
+        sms.didReceiveSMS = { [weak self] in
+            guard let self, let peer = selected?.id else { return }
+            signalSculpture(.sms, from: peer)
+        }
         clipboard.forward = { [weak self] text in
-            guard let self, let peer = selected, canClipboard(peer.id) else { return }
+            guard let self, let peer = selected, canClipboard(peer.id), let server else { return }
             clipboardImages.cancelOutgoing()
             var message = Message("clipboard")
             message.text = text
-            server?.send(message, to: peer.id)
+            server.send(message, to: peer.id)
+            signalSculpture(.clipboard, from: peer.id)
             addEvent("Texto enviado para \(peer.name)", "document.on.clipboard")
         }
         clipboard.forwardImage = { [weak self] bytes, mime, peer in
@@ -415,12 +454,16 @@ final class NexusModel: ObservableObject {
             clipboardImages.offer(bytes, mime: mime)
         }
         clipboardImages.send = { [weak self] message in
-            guard let self, let peer = clipboardImagePeer, canClipboard(peer) else { return }
-            server?.send(message, to: peer)
+            guard let self, let peer = clipboardImagePeer, canClipboard(peer), let server else { return }
+            server.send(message, to: peer)
+            if message.type == "clipboardImageDone" { signalSculpture(.clipboard, from: peer) }
         }
         clipboardImages.received = { [weak self] bytes, mime in
-            self?.clipboard.applyImage(bytes, mime: mime)
-            self?.addEvent("Imagem recebida", "photo")
+            guard let self else { return }
+            if clipboard.applyImage(bytes, mime: mime), let peer = clipboardImagePeer {
+                signalSculpture(.clipboard, from: peer)
+            }
+            addEvent("Imagem recebida", "photo")
         }
         notifications.send = { [weak self] in
             guard let self, self.notificationsEnabled, self.online.contains($0) else { return }
@@ -501,38 +544,52 @@ final class NexusModel: ObservableObject {
 
     enum AndroidInstallState: Equatable {
         case idle
+        /// Downloading the complete app: the whole percentage, or nil while the size is still unknown.
+        case downloading(Int?)
         case working(String)
         /// The phone has the app signed with another key: replacing it erases the app's data, so the person confirms.
         case needsReplace
         case done(directInstalled: Bool)
         case failed(String)
+
+        var isBusy: Bool {
+            switch self {
+            case .downloading, .working: true
+            default: false
+            }
+        }
     }
     @Published private(set) var androidInstall: AndroidInstallState = .idle
 
+    /// The phone to install on: the one on the USB cable first, else the selected phone over Wi-Fi ADB.
+    nonisolated private static func installSerial(_ session: ADBClipboardSession, wireless: ADBWirelessDevice?) async throws -> String {
+        if case .ready(let found) = ADBCableSetup.plan(devicesOutput: try session.devicesOutput()) { return found }
+        if let wireless { return try await session.wirelessSerial(for: wireless) }
+        throw NexusError.transfer("Conecte o celular pelo cabo USB, com a depuração USB ligada, e tente de novo.")
+    }
+
     /// Downloads the complete Android app from the latest release and installs it over ADB (cable first, else Wi-Fi ADB).
     func installCompleteAndroidApp(replacing: Bool = false) {
-        if case .working = androidInstall { return }
+        if androidInstall.isBusy { return }
         guard let adb = ADBClipboard.adbExecutable else {
             androidInstall = .failed("Instale o ADB no Mac (tela Dispositivos → Configurar controle e áudio por Wi‑Fi).")
             return
         }
         let wireless = wirelessControlDevice(for: selected?.id)
-        androidInstall = .working("Baixando o app da versão mais recente…")
+        androidInstall = .downloading(nil)
         Task {
             do {
-                let apk = try await AndroidAppInstaller.downloadCompleteApp()
+                let apk = try await AndroidAppInstaller.downloadCompleteApp { [weak self] percent in
+                    Task { @MainActor in
+                        guard let self, case .downloading = self.androidInstall else { return }
+                        self.androidInstall = .downloading(percent)
+                    }
+                }
                 defer { try? FileManager.default.removeItem(at: apk) }
-                androidInstall = .working("Instalando no celular… desbloqueie a tela do celular.")
+                androidInstall = .working("Instalando no Android… desbloqueie a tela do celular.")
                 let result = try await Task.detached(priority: .userInitiated) { () -> (AndroidAppInstaller.Outcome, Bool) in
                     let session = ADBClipboardSession(adb: adb)
-                    let serial: String
-                    if case .ready(let found) = ADBCableSetup.plan(devicesOutput: try session.devicesOutput()) {
-                        serial = found
-                    } else if let wireless {
-                        serial = try await session.wirelessSerial(for: wireless)
-                    } else {
-                        throw NexusError.transfer("Conecte o celular pelo cabo USB, com a depuração USB ligada, e tente de novo.")
-                    }
+                    let serial = try await Self.installSerial(session, wireless: wireless)
                     if replacing { _ = try session.uninstall(serial: serial, package: AndroidAppInstaller.completePackage) }
                     let outcome = try session.install(serial: serial, apk: apk)
                     if outcome == .installed { session.grantBackgroundClipboard(serial: serial) }
@@ -550,19 +607,29 @@ final class NexusModel: ObservableObject {
         }
     }
 
-    func dismissAndroidInstall() { androidInstall = .idle }
+    func dismissAndroidInstall() {
+        if !androidInstall.isBusy { androidInstall = .idle }
+    }
 
-    /// Removes the direct edition after the complete one is installed.
-    func removeDirectAndroidApp() {
-        guard let adb = ADBClipboard.adbExecutable else { return }
-        androidInstall = .working("Removendo o app Direto…")
+    /// After the install: removes the old (direct) app when asked, then opens the complete app on the phone straight in
+    /// its QR reader. The complete app has its own identity, so it pairs with the Mac again; [then] shows the Mac's QR.
+    func connectCompleteAndroidApp(removingDirect: Bool, then: @escaping @MainActor () -> Void) {
+        guard !androidInstall.isBusy, let adb = ADBClipboard.adbExecutable else { return }
+        let wireless = wirelessControlDevice(for: selected?.id)
+        androidInstall = .working(removingDirect ? "Excluindo o app antigo do Android…" : "Abrindo o app completo no Android…")
         Task {
-            let removed = await Task.detached(priority: .userInitiated) { () -> Bool in
+            let removed = await Task.detached(priority: .userInitiated) { () -> Bool? in
                 let session = ADBClipboardSession(adb: adb)
-                guard case .ready(let serial) = ADBCableSetup.plan(devicesOutput: (try? session.devicesOutput()) ?? "") else { return false }
-                return (try? session.uninstall(serial: serial, package: AndroidAppInstaller.directPackage)) ?? false
+                guard let serial = try? await Self.installSerial(session, wireless: wireless) else { return nil }
+                let removed = removingDirect
+                    ? (try? session.uninstall(serial: serial, package: AndroidAppInstaller.directPackage)) ?? false
+                    : true
+                _ = try? session.runShell(serial: serial, command: AndroidAppInstaller.openForPairingCommand)
+                return removed
             }.value
-            androidInstall = removed ? .done(directInstalled: false) : .failed("Não consegui remover o app Direto. Remova pelo celular.")
+            if removed == false { addEvent("Remova o app antigo pelo celular", "exclamationmark.circle") }
+            androidInstall = .idle
+            then()
         }
     }
 
@@ -893,7 +960,10 @@ final class NexusModel: ObservableObject {
     }
 
     func findPhone() {
-        if canFindPhone, let peer = selected { server?.send(Message("ringPhone"), to: peer.id) }
+        if canFindPhone, let peer = selected, let server {
+            server.send(Message("ringPhone"), to: peer.id)
+            signalSculpture(.quickControl, from: peer.id)
+        }
     }
 
     var currentMedia: Message? {
@@ -956,10 +1026,14 @@ final class NexusModel: ObservableObject {
     }
 
     @Published private(set) var launcherLists: [String: [AndroidApp]] = [:]
-    /// Icons of pinned Android apps, by component, kept across launches.
+    /// Android launcher icons, by component, kept across launches.
     @Published private(set) var launcherIcons: [String: NSImage] = NexusModel.loadLauncherIcons()
-    private var requestedIcons: Set<String> = []
-    private var lastIconRequest: (pins: [String], components: [String])?
+    private struct LauncherIconQueue {
+        var pending: [String] = []
+        var inFlight: [String] = []
+        var attempted: Set<String> = []
+    }
+    private var launcherIconQueues: [String: LauncherIconQueue] = [:]
 
     nonisolated static let maxIconRequest = 24
 
@@ -984,35 +1058,55 @@ final class NexusModel: ObservableObject {
         return decoded.compactMapValues { NSImage(data: $0) }
     }
 
-    func requestLauncherIcons(for pins: [String]) {
-        // Wait for the app list: icons are only accepted for components it contains.
+    func requestLauncherIcons(for components: [String]) {
         guard launcherAvailable, let peer = selected?.id, let apps = launcherLists[peer] else { return }
         let listed = Set(apps.map(\.id))
-        let missing = Self.missingIcons(pins: pins.filter(listed.contains), cached: Set(launcherIcons.keys).union(requestedIcons))
-        guard !missing.isEmpty else { return }
-        requestedIcons.formUnion(missing)
-        lastIconRequest = (pins, missing)
+        var queue = launcherIconQueues[peer] ?? LauncherIconQueue()
+        var excluded = queue.attempted.union(queue.pending).union(queue.inFlight)
+        queue.pending.append(contentsOf: components.filter {
+            listed.contains($0) && launcherIcons[$0] == nil && excluded.insert($0).inserted
+        })
+        launcherIconQueues[peer] = queue
+        sendNextLauncherIcons(to: peer)
+    }
+
+    private func sendNextLauncherIcons(to peer: String) {
+        guard let server, online.contains(peer), permissions[peer]?.launcher == true,
+              var queue = launcherIconQueues[peer], queue.inFlight.isEmpty, !queue.pending.isEmpty else { return }
+        queue.inFlight = Array(queue.pending.prefix(Self.maxIconRequest))
+        queue.pending.removeFirst(queue.inFlight.count)
+        launcherIconQueues[peer] = queue
         var message = Message("launcherIconsRequest")
-        message.components = missing
-        server?.send(message, to: peer)
+        message.components = queue.inFlight
+        server.send(message, to: peer)
     }
 
     private func receiveLauncherIcons(_ icons: [AndroidAppIcon], peer: String, message: Message) {
-        let known = Set((launcherLists[peer] ?? []).map(\.id))
+        guard var queue = launcherIconQueues[peer], !queue.inFlight.isEmpty else { return }
+        let known = Set((launcherLists[peer] ?? []).map(\.id)).intersection(queue.inFlight)
         var stored = (UserDefaults.standard.data(forKey: "launcher-icons"))
             .flatMap { try? JSONDecoder().decode([String: Data].self, from: $0) } ?? [:]
+        var answered: Set<String> = []
         for icon in icons.prefix(Self.maxIconRequest) where known.contains(icon.component) {
+            answered.insert(icon.component)
             guard let data = Self.acceptedIcon(icon.data), let image = NSImage(data: data) else { continue }
             launcherIcons[icon.component] = image
             stored[icon.component] = data
         }
-        UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: "launcher-icons")
-        // Android stops before the frame limit and says so; ask again for the ones it left out.
-        if message.more == true, !icons.isEmpty, let last = lastIconRequest {
-            let answered = Set(icons.map(\.component))
-            requestedIcons.subtract(last.components.filter { !answered.contains($0) })
-            requestLauncherIcons(for: last.pins)
+        if !answered.isEmpty {
+            UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: "launcher-icons")
         }
+
+        // Replies have no request ID. One batch per peer keeps a partial reply paired with its components.
+        if message.more == true, !answered.isEmpty {
+            queue.attempted.formUnion(answered)
+            queue.pending.insert(contentsOf: queue.inFlight.filter { !answered.contains($0) }, at: 0)
+        } else {
+            queue.attempted.formUnion(queue.inFlight)
+        }
+        queue.inFlight.removeAll()
+        launcherIconQueues[peer] = queue
+        sendNextLauncherIcons(to: peer)
     }
 
     var launcherAvailable: Bool {
@@ -1037,11 +1131,16 @@ final class NexusModel: ObservableObject {
 
     // MARK: Verification codes
 
-    /// A verification code arrived in a notification: copy it (without syncing it anywhere) and tell the person.
+    private var recentlyCopiedCodes: [String: Date] = [:]
+
+    /// Notifications and direct SMS share the same clipboard path and duplicate guard.
     private func receiveCode(_ code: String, from app: String) {
         guard codeAutofill, OtpCode.isValid(code) else { return }
-        // The clipboard sync would otherwise send the code to the phone and keep it in the history.
-        clipboard.ignoreNext()
+        let now = Date.now
+        recentlyCopiedCodes = recentlyCopiedCodes.filter { now.timeIntervalSince($0.value) < 30 }
+        guard recentlyCopiedCodes[code] == nil else { return }
+        recentlyCopiedCodes[code] = now
+        // CodeClipboard marks the write concealed, so normal copies do not need to be skipped.
         CodeClipboard.copy(code)
         codePopup.show(code: code, app: app)
         addEvent("Código copiado de \(app)", "key")
@@ -1167,6 +1266,8 @@ final class NexusModel: ObservableObject {
         canSendFiles && selected.map { permissions[$0.id]?.instantCamera == true } == true
     }
 
+    var sculptureCameraPending: Bool { active && cameraPending && cameraRequest?.peer == selected?.id }
+
     func requestInstantPhoto() {
         guard canRequestPhoto, !cameraPending, let peer = selected?.id else { return }
         let id = Wire.id()
@@ -1181,6 +1282,7 @@ final class NexusModel: ObservableObject {
             if cameraRequest?.id == id {
                 cameraPending = false
                 cameraFeedback = "A foto ainda não chegou. Você pode solicitar outra."
+                signalSculpture(.error, from: peer)
             }
         }
     }
@@ -1192,6 +1294,7 @@ final class NexusModel: ObservableObject {
         cameraPending = false
         cameraFeedback = "Foto salva no Mac."
         latestInstantPhoto = file
+        signalSculpture(.photoReceived, from: file.peerID)
     }
 
     private func registerScanPaste() {
@@ -1212,7 +1315,10 @@ final class NexusModel: ObservableObject {
         scanPasteFeedback = "Confirme a digitalização no Android."
         var message = Message("scanRequest")
         message.id = id
-        server?.send(message, to: peer)
+        if let server {
+            server.send(message, to: peer)
+            signalSculpture(.scanRequested, from: peer)
+        }
         openScanCameraOverADB(peer: peer, id: id) { [weak self] opened in
             if opened, self?.scanPasteRequest?.id == id { self?.scanPasteFeedback = "Abrindo a câmera no Android…" }
         }
@@ -1260,7 +1366,10 @@ final class NexusModel: ObservableObject {
         guard let peer = selected, canRequestScan else { return }
         var message = Message("scanRequest")
         message.id = Wire.id()
-        server?.send(message, to: peer.id)
+        if let server {
+            server.send(message, to: peer.id)
+            signalSculpture(.scanRequested, from: peer.id)
+        }
         scanRequestFeedback = "Solicitação enviada. Confirme a abertura do scanner no celular."
         if let id = message.id {
             openScanCameraOverADB(peer: peer.id, id: id) { [weak self] opened in
@@ -1343,6 +1452,7 @@ final class NexusModel: ObservableObject {
         online = server.online
         evaluateBatteryAlerts()
         for id in disconnected {
+            launcherIconQueues[id] = nil
             permissions[id] = nil
             mediaStatuses[id] = nil
             mediaReceivedAt[id] = nil
@@ -1429,7 +1539,7 @@ final class NexusModel: ObservableObject {
         case "clipboard":
             guard canClipboard(peer), message.sensitive != true else { return }
             clipboardImages.cancelIncoming()
-            clipboard.receive(message)
+            if clipboard.receive(message) { signalSculpture(.clipboard, from: peer) }
             addEvent("Texto recebido", "document.on.clipboard")
         case let type where type.hasPrefix("clipboardImage"):
             if peer == clipboardImagePeer && canClipboard(peer) && message.sensitive != true {
@@ -1438,9 +1548,19 @@ final class NexusModel: ObservableObject {
         case "smsThreads", "smsMessages", "smsSendStatus", "smsReceived", "smsStatus":
             if peer == selected?.id, permissions[peer]?.smsAccess == true || message.type == "smsStatus" { sms.receive(message) }
         case "deviceControlsState":
-            if permissions[peer]?.deviceControls == true { deviceControlStates[peer] = message }
+            if permissions[peer]?.deviceControls == true {
+                let feedback = QuickControls.sculptureConfirmation(previous: deviceControlStates[peer], current: message)
+                deviceControlStates[peer] = message
+                if let feedback { signalSculpture(feedback, from: peer) }
+            }
         case "dndState":
-            if permissions[peer]?.noticeSync == true { notifications.handle(message, peer: peer) }
+            if permissions[peer]?.noticeSync == true {
+                let previous = notifications.dnd[peer]?.dndEnabled
+                notifications.handle(message, peer: peer)
+                if let previous, let enabled = message.dndEnabled, enabled != previous {
+                    signalSculpture(.quickControl, from: peer)
+                }
+            }
         case "notice", "noticeRemoved", "noticeSnapshot", "noticeDismissFailed":
             if permissions[peer]?.notifications == true { notifications.handle(message, peer: peer) }
         case "mediaStatus":
@@ -1474,9 +1594,11 @@ final class NexusModel: ObservableObject {
                 if message.more != true {
                     cameraRequest = nil
                     cameraPending = false
+                    if message.more == false { signalSculpture(.error, from: peer) }
                 }
             }
         case "scanStatus":
+            if message.more == false { signalSculpture(.error, from: peer) }
             if peer == scanPasteRequest?.peer, message.id == scanPasteRequest?.id {
                 scanPasteFeedback = Wire.visible(message.message ?? "", limit: 130)
                 if message.more != true { scanPasteRequest = nil }
@@ -1495,6 +1617,11 @@ final class NexusModel: ObservableObject {
 
     private func canClipboard(_ peer: String) -> Bool {
         clipboardEnabled && selected?.id == peer && online.contains(peer) && permissions[peer]?.clipboard == true
+    }
+
+    private func signalSculpture(_ event: SculptureEvent, from peer: String) {
+        guard section == .overview, selected?.id == peer else { return }
+        sculptureEvents.send(event)
     }
 
     private func advertiseCapabilities() {
@@ -1540,7 +1667,7 @@ final class NexusModel: ObservableObject {
 
     /// Runs one ADB shell action on the selected phone over Wi-Fi and reports a failure the way other actions do.
     private func runOnPhone(_ action: @escaping @Sendable (ADBClipboardSession, String) throws -> Void) {
-        guard let device = wirelessControlDevice(for: selected?.id), let adb = ADBClipboard.adbExecutable else {
+        guard let peer = selected?.id, let device = wirelessControlDevice(for: peer), let adb = ADBClipboard.adbExecutable else {
             actionFeedback = "Configure o controle por Wi-Fi para usar este botão."
             return
         }
@@ -1551,8 +1678,10 @@ final class NexusModel: ObservableObject {
                     let serial = try await session.wirelessSerial(for: device)
                     try action(session, serial)
                 }.value
+                signalSculpture(.quickControl, from: peer)
             } catch {
                 actionFeedback = error.localizedDescription
+                signalSculpture(.error, from: peer)
             }
         }
     }
@@ -1607,7 +1736,9 @@ final class NexusModel: ObservableObject {
         let peer = canBrowseGallery ? selected?.id : nil
         let capabilities = peer.flatMap { permissions[$0] }
         gallery.select(peer, advanced: (capabilities?.galleryRevision ?? 1) >= 2,
-                       background: capabilities?.backgroundConnection == true)
+                       background: capabilities?.backgroundConnection == true,
+                       trashSupported: capabilities?.galleryTrashSupported == true,
+                       trashAllowed: capabilities?.galleryTrashAllowed == true)
     }
 
     private func updateClipboardImages() {

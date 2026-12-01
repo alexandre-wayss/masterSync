@@ -1,5 +1,7 @@
 package com.nexus.mastersync.services
 
+import com.nexus.mastersync.ui.sculpture.SculptureEvent
+import com.nexus.mastersync.ui.sculpture.SculptureSignals
 import android.content.Context
 import android.content.Intent
 import com.nexus.mastersync.protocol.Wire
@@ -68,6 +70,7 @@ class SmsBridge(context: Context, private val send: (String, JSONObject) -> Unit
             val array = JSONArray()
             entries.forEach { array.put(it.toJson()) }
             send(peer, Wire.message("smsReceived").put("smsEntries", array))
+            SculptureSignals.emit(SculptureEvent.Sms)
         }
     }
 }

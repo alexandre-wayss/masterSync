@@ -12,6 +12,16 @@ final class OtpCodeTests: XCTestCase {
         XCTAssertEqual(OtpCode.find(in: "Nubank: confirmação de login, código 7391"), "7391")
     }
 
+    func testNormalEmailsAndAmbiguousCodesAreIgnored() {
+        XCTAssertNil(OtpCode.find(in: "Confirmação do pedido 123456"))
+        XCTAssertEqual(OtpCode.find(in: "Novo e-mail Seu código é 123456."), "123456")
+        XCTAssertNil(OtpCode.find(in: "Seu código é 123456 do pedido"))
+        XCTAssertNil(OtpCode.find(in: "Novo login em 2026. Detectamos acesso na sua conta."))
+        XCTAssertNil(OtpCode.find(in: "Cupom: use o código 918273 na próxima compra"))
+        XCTAssertNil(OtpCode.find(in: "Código de verificação: 123456. Código de verificação: 987654"))
+        XCTAssertEqual(OtpCode.find(in: "Código de verificação: 1234-5678"), "12345678")
+    }
+
     func testIgnoresTextWithoutAVerificationWord() {
         XCTAssertNil(OtpCode.find(in: "Seu pedido 12345678 saiu para entrega"))
         XCTAssertNil(OtpCode.find(in: "Compra de R$ 1234 aprovada em Padaria Central"))

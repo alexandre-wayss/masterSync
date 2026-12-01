@@ -1,4 +1,5 @@
 import Foundation
+import NexusCore
 
 struct QuickControl: Identifiable, Equatable {
     enum Kind: String { case dnd, ringer, find, hotspot, torch, lock }
@@ -18,6 +19,14 @@ struct QuickControl: Identifiable, Equatable {
 
 /// The six buttons on the phone card of the overview: what each shows and when it can be pressed.
 enum QuickControls {
+    /// Initial snapshots and repeats establish state without replaying an action.
+    static func sculptureConfirmation(previous: Message?, current: Message) -> SculptureEvent? {
+        if current.torchAvailable != false, let before = previous?.torch, let after = current.torch, before != after {
+            return after ? .torchOn : .torchOff
+        }
+        if let before = previous?.ringer, let after = current.ringer, before != after { return .quickControl }
+        return nil
+    }
     struct Inputs {
         var phoneName: String
         /// The MasterSync connection to the phone is up.

@@ -4,21 +4,21 @@ struct NexusPalette {
     let scheme: ColorScheme
 
     // Window and text. `canvas` is the opaque stand-in for the glass, used when transparency is reduced and for contrast checks.
-    var canvas: Color { tone(0x161820, 0xF4F6F9) }
-    var ink: Color { tone(0xF3F4F6, 0x14161B) }
-    var muted: Color { tone(0xA3A5A9, 0x696B6F) }
-    var faint: Color { tone(0x8E9095, 0x6E7075) }
+    var canvas: Color { tone(0x000000, 0xFFFFFF) }
+    var ink: Color { tone(0xF4F4F4, 0x101010) }
+    var muted: Color { tone(0xB0B0B0, 0x565656) }
+    var faint: Color { tone(0x9B9B9B, 0x626262) }
 
     // Glass surfaces, translucent so the window material shows through.
     var panel: Color { tone(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.06, lightAlpha: 0.50) }
     var panel2: Color { tone(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.11, lightAlpha: 0.80) }
-    var line: Color { tone(0xFFFFFF, 0x141820, darkAlpha: 0.09, lightAlpha: 0.08) }
+    var line: Color { tone(0xFFFFFF, 0x101010, darkAlpha: 0.09, lightAlpha: 0.08) }
     var edge: Color { tone(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.16, lightAlpha: 0.75) }
     var active: Color { tone(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.12, lightAlpha: 0.75) }
-    var track: Color { tone(0xFFFFFF, 0x141820, darkAlpha: 0.16, lightAlpha: 0.14) }
+    var track: Color { tone(0xFFFFFF, 0x101010, darkAlpha: 0.16, lightAlpha: 0.14) }
     var input: Color { tone(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.07, lightAlpha: 0.60) }
     var side: Color { tone(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.035, lightAlpha: 0.25) }
-    var windowTint: Color { tone(0x161820, 0xFAFBFD, darkAlpha: 0.30, lightAlpha: 0.42) }
+    var windowTint: Color { tone(0x000000, 0xFFFFFF, darkAlpha: 0.30, lightAlpha: 0.42) }
 
     // Teal accent. `accent` is for text and icons on the glass; `fill` is for buttons, with `accentInk` on top.
     var accent: Color { tone(0x5ED8A9, 0x007950) }

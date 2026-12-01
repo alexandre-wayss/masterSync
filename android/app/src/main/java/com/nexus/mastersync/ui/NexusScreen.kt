@@ -53,6 +53,8 @@ import com.nexus.mastersync.ui.conversation.ConversationScreen
 import com.nexus.mastersync.ui.features.FeatureId
 import com.nexus.mastersync.ui.features.buildFeatures
 import com.nexus.mastersync.ui.features.rememberSystemAccess
+import com.nexus.mastersync.ui.home.HomeActivity
+import com.nexus.mastersync.ui.resources.ResourcesScreen
 import com.nexus.mastersync.ui.home.HomeScreen
 import com.nexus.mastersync.ui.home.QuickActions
 import androidx.compose.foundation.Image
@@ -60,12 +62,25 @@ import com.nexus.mastersync.ui.sheet.FeatureSheet
 import com.nexus.mastersync.ui.onboarding.Onboarding
 import com.nexus.mastersync.ui.onboarding.OnboardingPage
 import com.nexus.mastersync.ui.onboarding.OnboardingScreen
+import com.nexus.mastersync.ui.components.ButtonKind
+import com.nexus.mastersync.ui.components.DialogAction
+import com.nexus.mastersync.ui.components.NavItem
+import com.nexus.mastersync.ui.components.NexusButton
+import com.nexus.mastersync.ui.components.NexusDialog
+import com.nexus.mastersync.ui.components.NexusNavBar
+import com.nexus.mastersync.ui.components.NexusNavRail
 import com.nexus.mastersync.ui.components.Pill
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.nexus.mastersync.ui.sculpture.SculptureAnimation
+import com.nexus.mastersync.ui.sculpture.SculptureView
+import com.nexus.mastersync.ui.sculpture.sculptureStateOf
 import com.nexus.mastersync.ui.theme.LocalNexusColors
 import com.nexus.mastersync.ui.theme.NexusBackdrop
 import com.nexus.mastersync.ui.theme.NexusTheme
@@ -97,14 +112,20 @@ fun NexusScreen(
     val screenRequest by nexus.pendingMirror.collectAsStateWithLifecycle()
     val mirroring by nexus.mirroring.collectAsStateWithLifecycle()
     val access = rememberSystemAccess()
+    val transfers by nexus.transfers.progress.collectAsStateWithLifecycle()
     val features = buildFeatures(options, permission, status.connected != null, background, access,
         BuildConfig.NOTIFICATION_RELAY)
     val context = LocalContext.current
+    val appearance = remember { context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE) }
+    var sculptureAnimation by remember {
+        mutableStateOf(SculptureAnimation.from(appearance.getString(SculptureAnimation.PREFERENCE, null)))
+    }
     val onboardingPrefs = remember { context.getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE) }
     var onboarding by rememberSaveable {
         mutableStateOf<OnboardingPage?>(
             if (Onboarding.shouldShow(onboardingPrefs.getBoolean("done", false), status.peers.isNotEmpty())) OnboardingPage.Welcome else null)
     }
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     val dark = options.theme == "dark" || options.theme == "system" && isSystemInDarkTheme()
 
     val view = LocalView.current
@@ -123,59 +144,76 @@ fun NexusScreen(
         val c = LocalNexusColors.current
         Box(Modifier.fillMaxSize()) {
             NexusBackdrop()
+            Row(Modifier.fillMaxSize()) {
+            if (wide) NexusNavRail(Tab.entries.map { item ->
+                        NavItem(item.label, when (item) {
+                            Tab.Home -> R.drawable.ic_tab_home
+                            Tab.Resources -> R.drawable.ic_tab_resources
+                            Tab.Conversation -> R.drawable.ic_tab_chat
+                            Tab.Connection -> R.drawable.ic_tab_connection
+                        })
+                    }, Tab.entries.indexOf(tab), onSelect = { navigate(Tab.entries[it]) })
             Scaffold(
+                modifier = Modifier.weight(1f),
                 containerColor = Color.Transparent,
                 contentColor = c.ink,
                 topBar = {
-                    TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
+                    if (tab != Tab.Home) TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
                         titleContentColor = c.ink), title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Image(painterResource(R.drawable.mastersync_logo), contentDescription = null,
-                                modifier = Modifier.size(40.dp))
-                            Text(if (tab == Tab.Home) "MasterSync" else tab.label,
-                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        }
+                        Text(tab.label, style = MaterialTheme.typography.headlineMedium)
                     })
                 },
                 bottomBar = {
-                    NavigationBar(containerColor = c.canvas.copy(alpha = 0.78f), tonalElevation = 0.dp) {
-                        Tab.entries.forEach { item ->
-                            NavigationBarItem(selected = tab == item, onClick = { navigate(item) }, icon = {
-                                Icon(painterResource(when (item) {
-                                    Tab.Home -> R.drawable.ic_tab_home
-                                    Tab.Conversation -> R.drawable.ic_tab_chat
-                                    Tab.Connection -> R.drawable.ic_tab_connection
-                                }), contentDescription = null)
-                            }, label = { Text(item.label) }, colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = c.accent, selectedTextColor = c.accent, indicatorColor = c.accentSurface,
-                                unselectedIconColor = c.muted, unselectedTextColor = c.muted))
-                        }
-                    }
+                    if (!wide) NexusNavBar(Tab.entries.map { item ->
+                        NavItem(item.label, when (item) {
+                            Tab.Home -> R.drawable.ic_tab_home
+                            Tab.Resources -> R.drawable.ic_tab_resources
+                            Tab.Conversation -> R.drawable.ic_tab_chat
+                            Tab.Connection -> R.drawable.ic_tab_connection
+                        })
+                    }, Tab.entries.indexOf(tab), onSelect = { navigate(Tab.entries[it]) })
                 }
             ) { insets ->
-                Column(Modifier.padding(insets).consumeWindowInsets(insets).padding(horizontal = 20.dp).fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (mirroring) Banner("Sua tela está sendo compartilhada com o Mac.", "Parar", nexus::stopMirror)
-                    if (message.isNotBlank()) Banner(message, "Fechar") { nexus.note("") }
+                Box(Modifier.padding(insets).consumeWindowInsets(insets).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 640.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (mirroring) Banner("Sua tela está sendo compartilhada com o Mac.", "Parar", Modifier.padding(horizontal = 20.dp),
+                        onAction = nexus::stopMirror)
+                    if (message.isNotBlank()) Banner(message, "Fechar", Modifier.padding(horizontal = 20.dp)) { nexus.note("") }
                     when (tab) {
                         Tab.Home -> Scrolling {
-                            HomeScreen(status, background, features, setOpenFeature, { navigate(Tab.Connection) }, actions.readQr,
-                                QuickActions(sendFile = actions.chooseFile, openConversation = { navigate(Tab.Conversation) },
+                            val sent by nexus.transfers.sent.collectAsStateWithLifecycle()
+                            HomeScreen(status, background, features,
+                                edition = if (BuildConfig.NOTIFICATION_RELAY) "Completa" else "Direta",
+                                animation = sculptureAnimation,
+                                activity = HomeActivity(transfers.firstOrNull(), sent.lastOrNull { it.time > 0L }),
+                                onOpenFeature = setOpenFeature, onOpenResources = { navigate(Tab.Resources) },
+                                onOpenSettings = { navigate(Tab.Connection) },
+                                onOpenConnection = { navigate(Tab.Connection) }, onReadQr = actions.readQr,
+                                quick = QuickActions(sendFile = actions.chooseFile, openConversation = { navigate(Tab.Conversation) },
                                     scan = actions.scan))
                         }
-                        Tab.Conversation -> Box(Modifier.weight(1f).imePadding()) {
+                        Tab.Resources -> Box(Modifier.padding(horizontal = 20.dp)) {
+                            Scrolling { ResourcesScreen(features, options, background, nexus, actions, setOpenFeature) }
+                        }
+                        Tab.Conversation -> Box(Modifier.weight(1f).imePadding().padding(horizontal = 20.dp)) {
                             ConversationScreen(nexus, actions, shared, clearShared, sharedText, clearSharedText,
                                 onOpenFeature = { navigate(Tab.Home); setOpenFeature(it) },
                                 onOpenConnection = { navigate(Tab.Connection) })
                         }
-                        Tab.Connection -> Scrolling {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                ConnectionScreen(nexus, background, actions)
-                                Pill("Rever introdução", { onboarding = OnboardingPage.Welcome })
+                        Tab.Connection -> Box(Modifier.padding(horizontal = 20.dp)) {
+                            Scrolling {
+                                ConnectionScreen(nexus, background, actions, sculptureAnimation,
+                                    onAnimation = {
+                                        sculptureAnimation = it
+                                        appearance.edit().putString(SculptureAnimation.PREFERENCE, it.key).apply()
+                                    },
+                                    onReplayIntro = { onboarding = OnboardingPage.Welcome })
                             }
                         }
                     }
                 }
+                }
+            }
             }
         }
 
@@ -184,47 +222,44 @@ fun NexusScreen(
         }
 
         onboarding?.let { page ->
-            OnboardingScreen(page, { onboarding = it }, status, features, options, nexus, actions, setOpenFeature) {
+            OnboardingScreen(page, { onboarding = it }, status, features, options, nexus, actions, setOpenFeature,
+                sculptureAnimation) {
                 onboardingPrefs.edit().putBoolean("done", true).apply()
                 onboarding = null
             }
         }
 
         if (screenRequest != null) {
-            AlertDialog(onDismissRequest = { nexus.decideMirror(false) },
-                title = { Text("Compartilhar sua tela?") },
-                text = { Text("O Mac pareado poderá ver o conteúdo que você selecionar no próximo diálogo do Android. Você pode parar a qualquer momento pela notificação.") },
-                confirmButton = { TextButton(onClick = actions.approveScreen) { Text("Continuar") } },
-                dismissButton = { TextButton(onClick = { nexus.decideMirror(false) }) { Text("Recusar") } })
+            NexusDialog("Compartilhar sua tela?", { nexus.decideMirror(false) },
+                DialogAction("Continuar", onClick = actions.approveScreen),
+                DialogAction("Recusar", ButtonKind.Tertiary) { nexus.decideMirror(false) }) {
+                Text("O Mac pareado poderá ver o conteúdo que você selecionar no próximo diálogo do Android. Você pode parar a qualquer momento pela notificação.")
+            }
         }
         if (photoRequest != null && screenRequest == null && scanRequest == null) {
-            AlertDialog(onDismissRequest = { nexus.decidePhoto(false) },
-                title = { Text("Tirar foto para o Mac?") },
-                text = { Text("Confirme a foto na câmera do Android para enviar a imagem ao Mac pareado.") },
-                confirmButton = { TextButton(enabled = !scannerBusy, onClick = actions.approvePhoto) { Text("Abrir câmera") } },
-                dismissButton = { TextButton(onClick = { nexus.decidePhoto(false) }) { Text("Recusar") } })
+            NexusDialog("Tirar foto para o Mac?", { nexus.decidePhoto(false) },
+                DialogAction("Abrir câmera", enabled = !scannerBusy, onClick = actions.approvePhoto),
+                DialogAction("Recusar", ButtonKind.Tertiary) { nexus.decidePhoto(false) }) {
+                Text("Confirme a foto na câmera do Android para enviar a imagem ao Mac pareado.")
+            }
         }
         if (scanRequest != null) {
-            AlertDialog(onDismissRequest = { nexus.decideScan(false) },
-                title = { Text("Fotografar para o Mac?") },
-                text = {
-                    Column {
-                        Text("O Mac solicitou uma digitalização. Confirme a foto na câmera para enviar a imagem e o PDF.")
-                        TextButton(enabled = !scannerBusy, onClick = { actions.acceptScan(true) }) {
-                            Text("Recortar ou digitalizar várias páginas")
-                        }
-                    }
-                },
-                confirmButton = { TextButton(enabled = !scannerBusy, onClick = { actions.acceptScan(false) }) { Text("Abrir câmera") } },
-                dismissButton = { TextButton(onClick = { nexus.decideScan(false) }) { Text("Recusar") } })
+            NexusDialog("Fotografar para o Mac?", { nexus.decideScan(false) },
+                DialogAction("Abrir câmera", enabled = !scannerBusy) { actions.acceptScan(false) },
+                DialogAction("Recusar", ButtonKind.Tertiary) { nexus.decideScan(false) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("O Mac solicitou uma digitalização. Confirme a foto na câmera para enviar a imagem e o PDF.")
+                    NexusButton("Recortar ou digitalizar várias páginas", { actions.acceptScan(true) },
+                        kind = ButtonKind.Secondary, enabled = !scannerBusy)
+                }
+            }
         }
         if (recognized != null) {
-            AlertDialog(onDismissRequest = actions.dismissOcr, title = { Text("Texto reconhecido") },
-                text = {
-                    LazyColumn(Modifier.height(240.dp)) {
-                        item { SelectionContainer { Text(recognized) } }
-                    }
-                }, confirmButton = { TextButton(onClick = actions.dismissOcr) { Text("Fechar") } })
+            NexusDialog("Texto reconhecido", actions.dismissOcr, DialogAction("Fechar", onClick = actions.dismissOcr)) {
+                LazyColumn(Modifier.height(240.dp)) {
+                    item { SelectionContainer { Text(recognized) } }
+                }
+            }
         }
     }
 }

@@ -75,6 +75,7 @@ import com.nexus.mastersync.ui.NexusActions
 import com.nexus.mastersync.ui.components.Banner
 import com.nexus.mastersync.ui.components.Muted
 import com.nexus.mastersync.ui.components.NexusPanel
+import com.nexus.mastersync.ui.components.TransferThread
 import com.nexus.mastersync.ui.components.Pill
 import com.nexus.mastersync.ui.features.FeatureId
 import com.nexus.mastersync.ui.theme.LocalNexusColors
@@ -121,7 +122,7 @@ fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Ur
 
     Column(Modifier.fillMaxSize()) {
         when (conversationBanner(blocker, fileBlocker, shared != null)) {
-            ChatBlocker.Disconnected -> Banner("Mac desconectado", "Conectar", onOpenConnection)
+            ChatBlocker.Disconnected -> Banner("Mac desconectado", "Conectar", onAction = onOpenConnection)
             ChatBlocker.ChatOffOnMac -> Banner("Ative a Conversa no app do Mac", null) {}
             ChatBlocker.FilesOff -> Banner("Arquivos desligado", "Abrir") { onOpenFeature(FeatureId.Files) }
             null -> {}
@@ -157,8 +158,7 @@ fun ConversationScreen(nexus: NexusController, actions: NexusActions, shared: Ur
             items(progress) { transfer ->
                 NexusPanel(Modifier.widthIn(max = 320.dp)) {
                     Text(transfer.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    LinearProgressIndicator(progress = { if (transfer.size <= 0) 0f else transfer.offset.toFloat() / transfer.size },
-                        modifier = Modifier.fillMaxWidth(), color = c.accent, trackColor = c.control)
+                    TransferThread(transfer.offset, transfer.size, transfer.sending)
                     Muted("${if (transfer.sending) "Enviando" else "Recebendo"} • ${size(transfer.offset)} de ${size(transfer.size)}")
                 }
             }

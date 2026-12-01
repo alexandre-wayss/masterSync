@@ -2,6 +2,7 @@ package com.nexus.mastersync
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -41,6 +42,8 @@ import com.nexus.mastersync.ui.NexusScreen
 import com.nexus.mastersync.ui.features.FeatureId
 import com.nexus.mastersync.ui.features.SmsPermissionHelp
 import com.nexus.mastersync.ui.Tab
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
@@ -319,7 +322,34 @@ class MainActivity : ComponentActivity() {
         nexus.setVisible(true)
         if (nexus.client.selectedAuthorizedMac() != null) startConnection()
     }
-    override fun onResume() { super.onResume(); nexus.refreshPermissions() }
+    private var trashResult: CompletableDeferred<Boolean>? = null
+    private val trashLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        trashResult?.complete(result.resultCode == RESULT_OK)
+        trashResult = null
+    }
+
+    private suspend fun launchGalleryTrash(intent: PendingIntent): Boolean {
+        if (trashResult != null || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return false
+        val reply = CompletableDeferred<Boolean>()
+        trashResult = reply
+        try {
+            trashLauncher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+        } catch (_: Exception) {
+            trashResult = null
+            return false
+        }
+        return withTimeoutOrNull(20_000) { reply.await() } == true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        nexus.gallery.launchTrash = ::launchGalleryTrash
+        nexus.refreshPermissions()
+    }
+    override fun onPause() {
+        nexus.gallery.launchTrash = null
+        super.onPause()
+    }
     override fun onStop() { nexus.setVisible(false); super.onStop() }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -342,6 +372,12 @@ class MainActivity : ComponentActivity() {
                 if (nexus.scanAutoAccept.consume(request.id, android.os.SystemClock.elapsedRealtime())) actions.acceptScan(false)
             }
         }
+        else if (intent.getBooleanExtra("read-qr", false)) {
+            // The Mac just installed this app over ADB and opened it to pair: go straight to the QR reader, once.
+            intent.removeExtra("read-qr")
+            tab.value = Tab.Connection
+            window.decorView.post { readQr() }
+        }
         else if (intent.getBooleanExtra("open-scan", false)) {
             tab.value = Tab.Home
             openFeature.value = FeatureId.Scan
@@ -356,7 +392,12 @@ class MainActivity : ComponentActivity() {
             openAppSettings = {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             },
-            requestGallery = ::requestGallery, requestSms = ::requestSms, approvePhoto = ::approveInstantCamera, approveScreen = ::requestScreen,
+            requestGallery = ::requestGallery,
+            requestGalleryTrash = {
+                if (Build.VERSION.SDK_INT >= 31) startActivity(Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA,
+                    Uri.fromParts("package", packageName, null)))
+            },
+            requestSms = ::requestSms, approvePhoto = ::approveInstantCamera, approveScreen = ::requestScreen,
             keyboardSettings = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
             chooseKeyboard = { getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
             scan = { openDocumentCamera() }, advancedScan = { openScanner() },
@@ -379,7 +420,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchQr() = qr.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-        .setPrompt("Aponte para o código no Mac.").setBeepEnabled(false).setOrientationLocked(false))
+        .setCaptureActivity(com.nexus.mastersync.ui.pairing.PairCaptureActivity::class.java)
+        .setPrompt("Aponte a câmera para o código no Mac.").setBeepEnabled(false).setOrientationLocked(false))
 
     private fun toggleConnection() {
         if (nexus.background.value) {

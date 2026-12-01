@@ -13,6 +13,16 @@ class OtpCodeTest {
         assertEquals("482913", OtpCode.find("Token de segurança 482-913 válido por 5 minutos"))
     }
 
+    @Test fun normalEmailsAndAmbiguousCodesAreIgnored() {
+        assertNull(OtpCode.find("Confirmação do pedido 123456"))
+        assertEquals("123456", OtpCode.find("Novo e-mail Seu código é 123456."))
+        assertNull(OtpCode.find("Seu código é 123456 do pedido"))
+        assertNull(OtpCode.find("Novo login em 2026. Detectamos acesso na sua conta."))
+        assertNull(OtpCode.find("Cupom: use o código 918273 na próxima compra"))
+        assertNull(OtpCode.find("Código de verificação: 123456. Código de verificação: 987654"))
+        assertEquals("12345678", OtpCode.find("Código de verificação: 1234-5678"))
+    }
+
     @Test fun ignoresTextWithoutAVerificationWord() {
         assertNull(OtpCode.find("Seu pedido 12345678 saiu para entrega"))
         assertNull(OtpCode.find("Compra de R$ 1234 aprovada em Padaria Central"))

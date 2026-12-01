@@ -558,7 +558,8 @@ class NexusController(val context: Context) {
         client.send(Wire.message("capabilities").put("clipboard", local.clipboard).put("files", local.files)
             .put("notifications", local.notificationMirror && listener != null).put("noticeSync", listener != null)
             .put("instantCamera", local.remoteScan && local.files).put("scanPaste", local.remoteScan && local.files).put("scanner", local.remoteScan && local.files).put("gallery", local.gallery && gallery.available()).put("mirror", local.mirror)
-            .put("galleryRevision", 2).put("backgroundConnection", keepConnected.value).put("clipboardImages", local.clipboard)
+            .put("galleryRevision", 2).put("galleryTrashSupported", gallery.supportsTrash())
+            .put("galleryTrashAllowed", local.gallery && gallery.canTrash()).put("backgroundConnection", keepConnected.value).put("clipboardImages", local.clipboard)
             .put("launcher", true).put("adbProof", true).put("chat", true).put("findPhone", local.findPhone).put("deviceControls", local.findPhone).put("smsAccess", local.sms && smsBridge.available()).put("mediaControl", local.mediaControl && listener != null))
     }
 

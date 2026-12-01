@@ -3,6 +3,25 @@ import NexusCore
 import XCTest
 
 final class NotificationSyncTests: XCTestCase {
+    @MainActor func testSculptureSignalUsesLiveAlertsAndSkipsReposts() {
+        let sync = visibleSync()
+        var peers: [String] = []
+        sync.didReceiveNotice = { peers.append($0) }
+        let live = notice("live", at: 10)
+        sync.handle(live, peer: "phone")
+        sync.handle(live, peer: "phone")
+        var update = notice("quiet", at: 11)
+        update.silent = true
+        sync.handle(update, peer: "phone")
+        var snapshot = Message("noticeSnapshot")
+        snapshot.id = Wire.id()
+        snapshot.offset = 0
+        snapshot.more = false
+        snapshot.notices = [notice("history", at: 12)]
+        sync.handle(snapshot, peer: "phone")
+        XCTAssertEqual(peers, ["phone"])
+    }
+
     @MainActor func testSnapshotReconcilesOnlyItsPeerAndDismissWaitsForAndroid() throws {
         let sync = NotificationSync()
         sync.enabled = true
@@ -173,15 +192,30 @@ final class NotificationSyncTests: XCTestCase {
         let codes = found(sync)
         var message = notice("b", at: nowMillis, text: "")
         message.name = "Notificação recebida"
+        message.codeDetectionRevision = 2
         message.code = "739104"
         sync.handle(message, peer: "phone")
         XCTAssertEqual(codes(), ["App:739104"])
+    }
+
+    @MainActor func testLegacyAndroidGuessDoesNotCopyAnOrderNumber() {
+        let sync = NotificationSync(); sync.enabled = true
+        let codes = found(sync)
+        var message = notice("legacy", at: nowMillis, text: "Confirmação do pedido 123456")
+        message.code = "123456"
+        sync.handle(message, peer: "phone")
+        XCTAssertTrue(codes().isEmpty)
+
+        message.text = "Código de verificação: 654321"
+        sync.handle(message, peer: "phone")
+        XCTAssertEqual(codes(), ["App:654321"])
     }
 
     @MainActor func testAnInvalidCodeFromThePhoneIsNotTrusted() {
         let sync = NotificationSync(); sync.enabled = true
         let codes = found(sync)
         var message = notice("c", at: nowMillis, text: "Olá")
+        message.codeDetectionRevision = 2
         message.code = "12; rm -rf"
         sync.handle(message, peer: "phone")
         XCTAssertTrue(codes().isEmpty)

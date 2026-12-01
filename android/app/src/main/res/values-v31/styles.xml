@@ -1,0 +1,10 @@
+<resources>
+    <!-- The system splash: the sculpture on the paper (or ink) of the theme, instead of a blank window. -->
+    <style name="Theme.Nexus" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#111111</item>
+        <item name="android:windowBackground">@color/nexus_canvas</item>
+        <item name="android:windowSplashScreenBackground">@color/nexus_canvas</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+    </style>
+</resources>

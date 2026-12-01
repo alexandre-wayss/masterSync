@@ -150,7 +150,7 @@ enum NoticeReplyDraft {
 }
 
 @MainActor
-private final class NoticeBannerState: ObservableObject {
+final class NoticeBannerState: ObservableObject {
     @Published var items: [NotificationSync.Notice] = []
     @Published var replying: String?
     @Published var draft = ""
@@ -160,6 +160,7 @@ private final class NoticeBannerState: ObservableObject {
     var seconds: Double = 7
     /// Off: cards appear and go without sliding or fading.
     @Published var animated = true
+    @Published var schemeOverride: ColorScheme?
     var open: (NotificationSync.Notice) -> Void = { _ in }
     var close: (String) -> Void = { _ in }
     var beginReply: (String) -> Void = { _ in }
@@ -169,6 +170,7 @@ private final class NoticeBannerState: ObservableObject {
 
 /// The thin bar under a card that empties until the card goes away by itself.
 private struct NoticeCountdown: View {
+    let started: Date
     let seconds: Double
     let color: Color
     @State private var left: CGFloat = 1
@@ -178,15 +180,21 @@ private struct NoticeCountdown: View {
             Capsule().fill(color).frame(width: area.size.width * left)
         }
         .frame(height: 2.5)
-        .onAppear { withAnimation(.linear(duration: seconds)) { left = 0 } }
+        .onAppear {
+            let remaining = max(0, min(seconds, seconds - Date.now.timeIntervalSince(started)))
+            left = remaining / max(seconds, 0.001)
+            withAnimation(.linear(duration: remaining)) { left = 0 }
+        }
     }
 }
 
-private struct NoticeBannerView: View {
+struct NoticeBannerView: View {
     @ObservedObject var state: NoticeBannerState
     /// A copy used only to measure the cards: it does not stretch to fill the panel.
     var measuring = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focusedReply: String?
 
     /// The newest card sits nearest the screen edge the stack is pinned to.
     private var ordered: [NotificationSync.Notice] { state.position.isTop ? state.items : state.items.reversed() }
@@ -202,112 +210,175 @@ private struct NoticeBannerView: View {
         }
     }
 
+    private var motion: Bool { state.animated && !reduceMotion }
+
     var body: some View {
-        if measuring { stack.fixedSize(horizontal: false, vertical: true) }
-        else {
-            // Pinned to the anchored edge, so the cards stay put while the panel grows or shrinks.
-            stack.fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+        Group {
+            if measuring { stack.fixedSize(horizontal: false, vertical: true) }
+            else {
+                // Keep the stack anchored while the panel grows to fit a reply.
+                stack.fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+                    .onChange(of: state.replying) { _, id in focusedReply = id }
+            }
         }
+        .environment(\.colorScheme, state.schemeOverride ?? scheme)
     }
 
     private var stack: some View {
-        let palette = NexusPalette(scheme: scheme)
+        let palette = NexusPalette(scheme: state.schemeOverride ?? scheme)
         return VStack(spacing: 10) {
             ForEach(ordered) { notice in
                 card(notice, palette)
-                    .transition(state.animated ? .asymmetric(
-                        insertion: .move(edge: state.position.edge).combined(with: .opacity)
-                            .combined(with: .scale(scale: 0.94, anchor: state.position.isTop ? .top : .bottom)),
-                        removal: .opacity.combined(with: .scale(scale: 0.9))) : .identity)
+                    .transition(motion ? .asymmetric(
+                        insertion: .move(edge: state.position.edge).combined(with: .opacity),
+                        removal: .opacity) : .identity)
             }
         }
         .padding(14)
         .foregroundStyle(palette.ink)
-        .animation(state.animated ? .spring(response: 0.42, dampingFraction: 0.8) : nil, value: state.items.map(\.id))
-        .animation(state.animated ? .easeInOut(duration: 0.2) : nil, value: state.replying)
+        .animation(motion ? .easeOut(duration: 0.24) : nil, value: state.items.map(\.id))
+        .animation(motion ? .easeOut(duration: 0.18) : nil, value: state.replying)
     }
 
     private func card(_ notice: NotificationSync.Notice, _ palette: NexusPalette) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let hue = NexusPalette.hueColor(NexusPalette.stableHue(notice.group))
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let isChat = notice.group == NotificationSync.chatGroup
+        let accent = EditorialAccent.section(isChat ? .conversation : .notifications).color(in: state.schemeOverride ?? scheme)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                Group {
-                    if let icon = notice.icon {
-                        Image(nsImage: icon).resizable().scaledToFit().padding(5)
-                    } else {
-                        Text(String(notice.app.prefix(1)).uppercased()).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
+                    Button {
+                        guard state.replying == nil else { return }
+                        state.open(notice)
+                        state.close(notice.id)
+                    } label: {
+                        HStack(alignment: .top, spacing: 11) {
+                            sourceIcon(notice, tint: accent, palette: palette)
+                            message(notice, palette: palette)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                }
-                .frame(width: 44, height: 44)
-                .background(notice.icon == nil ? AnyShapeStyle(LinearGradient(colors: [hue, hue.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-                                                : AnyShapeStyle(palette.panel2),
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .shadow(color: (notice.icon == nil ? hue : .black).opacity(0.3), radius: 6, y: 3)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(notice.app.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
-                            .foregroundStyle(palette.accent).lineLimit(1)
-                        Text("agora").font(.system(size: 10.5)).foregroundStyle(palette.muted)
+                    .buttonStyle(EditorialTabStyle())
+                    .accessibilityHint("Abre a notificação no masterSync")
+                    .disabled(state.replying != nil)
+
+                    Button { state.close(notice.id) } label: {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette.muted)
+                            .frame(width: 26, height: 26)
+                            .background(palette.input, in: RoundedRectangle(cornerRadius: 6))
+                            .contentShape(Rectangle())
                     }
-                    Text(notice.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    if !notice.body.isEmpty {
-                        Text(notice.body).font(.system(size: 12.5)).foregroundStyle(palette.muted).lineLimit(3)
-                    }
-                    if notice.canReply { replyArea(notice, palette) }
+                    .buttonStyle(EditorialTabStyle())
+                    .accessibilityLabel("Fechar aviso de \(notice.app)")
+                    .help("Fechar aviso")
                 }
-                Spacer(minLength: 0)
-                Button { state.cancelReply(); state.close(notice.id) } label: {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(palette.muted)
-                        .frame(width: 22, height: 22).background(palette.panel2, in: Circle())
+
+                if notice.canReply {
+                    Divider()
+                    replyArea(notice, palette)
                 }
-                .buttonStyle(.plain).accessibilityLabel("Fechar aviso de \(notice.app)")
             }
-            .padding(.horizontal, 14).padding(.top, 13).padding(.bottom, 11)
-            if state.replying != notice.id, state.animated, let started = state.started[notice.id] {
-                NoticeCountdown(seconds: state.seconds, color: palette.accent.opacity(0.75))
+            .padding(13)
+
+            if state.replying != notice.id, motion, let started = state.started[notice.id] {
+                NoticeCountdown(started: started, seconds: state.seconds, color: accent)
                     .id(started)
-                    .padding(.horizontal, 16).padding(.bottom, 8)
+                    .background(palette.line)
+                    .accessibilityHidden(true)
             }
         }
         .frame(width: 360, alignment: .leading)
-        .background(.ultraThinMaterial, in: shape)
-        .background(palette.windowTint, in: shape)
-        // A soft glow of the accent colour from the top corner.
-        .background(LinearGradient(colors: [palette.accent.opacity(0.16), .clear], startPoint: .topLeading, endPoint: .center), in: shape)
-        .overlay {
-            shape.strokeBorder(LinearGradient(colors: [palette.accent.opacity(0.45), palette.edge],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-        }
+        .background(palette.canvas, in: shape)
+        .overlay { shape.strokeBorder(palette.track).allowsHitTesting(false) }
         .clipShape(shape)
-        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
-        .contentShape(shape)
-        .onTapGesture { if state.replying == nil { state.open(notice); state.close(notice.id) } }
+        .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func sourceIcon(_ notice: NotificationSync.Notice, tint: Color, palette: NexusPalette) -> some View {
+        Group {
+            if let icon = notice.icon {
+                Image(nsImage: icon).resizable().scaledToFit().padding(4)
+            } else {
+                Image(systemName: notice.group == NotificationSync.chatGroup ? "bubble.left.and.bubble.right" : "bell")
+                    .font(.system(size: 17, weight: .medium)).foregroundStyle(tint)
+            }
+        }
+        .frame(width: 37, height: 37)
+        .background(palette.input, in: RoundedRectangle(cornerRadius: 9))
+        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(palette.line) }
+        .accessibilityHidden(true)
+    }
+
+    private func message(_ notice: NotificationSync.Notice, palette: NexusPalette) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(notice.app).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(notice.date, style: .time).font(.system(size: 11, weight: .medium))
+                    .monospacedDigit().fixedSize()
+            }
+            .foregroundStyle(palette.muted)
+
+            Text(notice.title).font(.system(size: 16, weight: .semibold))
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if !notice.body.isEmpty {
+                Text(notice.body).font(.system(size: 13)).foregroundStyle(palette.muted)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            }
+        }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(notice.app): \(notice.title). \(notice.body)")
     }
 
     @ViewBuilder private func replyArea(_ notice: NotificationSync.Notice, _ palette: NexusPalette) -> some View {
         if state.replying == notice.id {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 TextField("Responder…", text: $state.draft)
-                    .textFieldStyle(.plain).font(.system(size: 12.5))
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(palette.input, in: Capsule())
-                    .overlay { Capsule().strokeBorder(palette.line) }
+                    .textFieldStyle(.plain).font(.system(size: 13))
+                    .padding(.horizontal, 9).frame(height: 32)
+                    .background(palette.input, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7)
+                            .strokeBorder(focusedReply == notice.id ? palette.ink : palette.track)
+                    }
+                    .focused($focusedReply, equals: notice.id)
                     .onSubmit { submit(notice) }
-                Button("Enviar") { submit(notice) }
-                    .buttonStyle(NexusPillStyle(prominent: true, compact: true))
-                    .disabled(!NoticeReplyDraft.canSend(state.draft))
-                Button("Cancelar") { state.cancelReply() }
-                    .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(palette.muted)
+
+                let canSend = NoticeReplyDraft.canSend(state.draft)
+                Button { submit(notice) } label: {
+                    Text("Enviar").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(palette.canvas).padding(.horizontal, 10).frame(height: 32)
+                        .background(palette.ink, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(EditorialTabStyle())
+                .opacity(canSend ? 1 : 0.45)
+                .disabled(!canSend)
+                Button { state.cancelReply() } label: {
+                    Image(systemName: "xmark").frame(width: 26, height: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(EditorialTabStyle())
+                .foregroundStyle(palette.muted)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Cancelar resposta")
+                .help("Cancelar resposta")
             }
-            .padding(.top, 6)
-            .transition(.opacity.combined(with: .move(edge: .top)))
         } else {
-            Button("Responder") { state.draft = ""; state.beginReply(notice.id) }
-                .buttonStyle(NexusPillStyle(compact: true)).padding(.top, 6)
+            Button {
+                state.draft = ""
+                state.beginReply(notice.id)
+            } label: {
+                Label("Responder", systemImage: "arrowshape.turn.up.left")
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 8).frame(minHeight: 27)
+                    .background(palette.input, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(palette.line) }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(EditorialTabStyle())
+            .disabled(state.replying != nil)
         }
     }
 
@@ -344,7 +415,15 @@ final class NoticeBannerController {
     /// How long a card stays before it goes away by itself.
     var seconds: Double = 7 { didSet { state.seconds = seconds } }
     var sound = NoticeSound.glass
-    var animated = true { didSet { state.animated = animated } }
+    var animated = true { didSet { state.animated = shouldAnimate } }
+    var theme: String = "system" {
+        didSet {
+            guard theme != oldValue else { return }
+            state.schemeOverride = theme == "dark" ? .dark : theme == "light" ? .light : nil
+            fit(animated: false)
+        }
+    }
+    private var shouldAnimate: Bool { animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     /// The screen the stack is on now: it slides in from, and out past, this screen's edge.
     private var screenFrame: CGRect = .zero
     var position = NoticeBannerPosition.topRight {
@@ -387,6 +466,7 @@ final class NoticeBannerController {
     }
 
     func show(_ notice: NotificationSync.Notice) {
+        state.animated = shouldAnimate
         sound.play()
         queue.add(notice.id)
         shown[notice.id] = notice
@@ -442,7 +522,7 @@ final class NoticeBannerController {
 
     private func appear(_ panel: NSPanel) {
         guard !state.items.isEmpty, let target = targetFrame() else { return }
-        guard animated else {
+        guard shouldAnimate else {
             panel.alphaValue = 1
             panel.setFrame(target, display: true)
             panel.orderFrontRegardless()
@@ -455,7 +535,7 @@ final class NoticeBannerController {
             panel.orderFrontRegardless()
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.55
+            context.duration = 0.32
             context.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
             panel.animator().alphaValue = 1
             panel.animator().setFrame(target, display: true)
@@ -464,11 +544,11 @@ final class NoticeBannerController {
 
     private func hide() {
         guard let panel, panel.isVisible, !hiding else { return }
-        guard animated else { panel.orderOut(nil); return }
+        guard shouldAnimate else { panel.orderOut(nil); return }
         hiding = true
         let away = NoticeBannerPlacement.offscreen(panel.frame, screen: screenFrame, position: position)
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.35
+            context.duration = 0.20
             context.timingFunction = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.75, 0)
             panel.animator().alphaValue = 0
             panel.animator().setFrame(away, display: true)
@@ -496,7 +576,7 @@ final class NoticeBannerController {
 
     private func fit(animated: Bool) {
         guard let panel, panel.isVisible, !hiding, let target = targetFrame(), target != panel.frame else { return }
-        guard animated, self.animated else { panel.setFrame(target, display: true); return }
+        guard animated, shouldAnimate else { panel.setFrame(target, display: true); return }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.3
             context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)

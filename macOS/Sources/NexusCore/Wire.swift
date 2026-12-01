@@ -117,10 +117,13 @@ public struct Message: Codable {
     public var instantCamera: Bool?
     public var gallery: Bool?
     public var galleryRevision: Int?
+    public var galleryTrashSupported: Bool?
+    public var galleryTrashAllowed: Bool?
     public var backgroundConnection: Bool?
     public var clipboardImages: Bool?
     public var media: [MediaEntry]?
     public var mediaId: String?
+    public var mediaIds: [String]?
     public var transferId: String?
     public var album: String?
     public var albums: [MediaAlbum]?
@@ -156,6 +159,7 @@ public struct Message: Codable {
     public var findPhone: Bool?
     public var deviceControls: Bool?
     public var code: String?
+    public var codeDetectionRevision: Int?
     public var sms: Bool?
     public var smsAccess: Bool?
     public var smsThreads: [SmsThread]?

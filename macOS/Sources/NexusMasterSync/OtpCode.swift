@@ -3,28 +3,29 @@ import Foundation
 /// Finds a verification code (the number from a login SMS or e-mail) in a notification's text.
 /// The Android app uses the same rule, so a code it spots while the phone is locked is the one the Mac would spot.
 enum OtpCode {
-    private static let keyword = try! NSRegularExpression(
-        pattern: "codigo|code|verifica|senha|password|\\bpin\\b|token|otp|autentica|confirma|login|acesso|seguranca")
-    private static let candidate = try! NSRegularExpression(
-        pattern: "(?<![\\d.,])(\\d{4,8}|\\d{3,4}[ -]\\d{3,4})(?!\\d|%|[.,]\\d)")
+    private static let context =
+        #"\b(?:codigos? de (?:verificacao|autenticacao|confirmacao de (?:login|acesso)|seguranca|acesso|login)|(?:verification|security|authentication|login|one[- ]time) code|confirmacao de login,\s*codigo|token de (?:seguranca|acesso|autenticacao)|senha (?:temporaria|de acesso)|one[- ]time pass(?:word|code)|otp)\b"#
+    private static let number =
+        #"(?<![\p{L}0-9.,])([0-9]{3,4}[ -][0-9]{3,4}|[0-9]{4,8})(?![\p{L}0-9%]|[.,][0-9]|[-/][0-9])"#
+    private static let patterns = [
+        #"\b(?:seu codigo e|your code is)\s*[:=]?\s*"# + number +
+            #"(?!\s+(?:d[ao] (?:pedido|compra|entrega)|de (?:rastreio|desconto)|for (?:your |the )?(?:order|purchase|delivery))\b)"#,
+        context + #"\s*(?:(?:e|is)\b\s*)?[:=]?\s*"# + number,
+        number + #"\s+(?:(?:e|is)\s+(?:(?:o|a|seu|sua|your)\s+)*|como\s+(?:(?:seu|sua)\s+)?)"# + context,
+        #"^\s*(?:codigo|code|pin|otp)\s*[:=]\s*"# + number + #"\s*[.!]?\s*$"#
+    ].map { try! NSRegularExpression(pattern: $0) }
 
-    private static func folded(_ text: String) -> String {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
-    }
-
-    /// The digits of the code, without spaces or hyphens, or nil when the text has no verification word or no plausible number.
+    /// Only accept a number explicitly presented as a verification code.
     static func find(in text: String) -> String? {
-        guard !text.isEmpty else { return nil }
-        let source = folded(text) as NSString
-        let whole = NSRange(location: 0, length: source.length)
-        guard let firstKeyword = keyword.firstMatch(in: source as String, range: whole) else { return nil }
-        let matches = candidate.matches(in: source as String, range: whole).filter { match in
-            // Amounts are not codes: "R$ 1234", "$ 50".
-            let before = source.substring(to: match.range.location).trimmingCharacters(in: .whitespaces)
-            return !before.hasSuffix("$")
-        }
-        let pick = matches.first { $0.range.location >= firstKeyword.range.location } ?? matches.first
-        return pick.map { source.substring(with: $0.range).filter(\.isNumber) }
+        let source = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() as NSString
+        let range = NSRange(location: 0, length: source.length)
+        // Two distinct codes in one notification are ambiguous. A repeated copy of the same code is fine.
+        let matches = Set(patterns.flatMap { pattern in
+            pattern.matches(in: source as String, range: range).map {
+                source.substring(with: $0.range(at: 1)).filter(\.isNumber)
+            }
+        })
+        return matches.count == 1 ? matches.first : nil
     }
 
     static func isValid(_ code: String) -> Bool {

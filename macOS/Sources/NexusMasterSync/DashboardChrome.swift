@@ -1,51 +1,20 @@
 import SwiftUI
 
-/// The title line above each screen: name and subtitle, with the gallery search, notifications and stop-sharing at the right.
-struct ContentHeader: View {
+/// Actions in the window toolbar. The selected tab already identifies the screen.
+struct DashboardToolbarActions: View {
     @ObservedObject var model: NexusModel
-    @ObservedObject var gallery: GalleryModel
     var notificationButton: AnyView
-    @Environment(\.colorScheme) private var scheme
-
-    private var palette: NexusPalette { NexusPalette(scheme: scheme) }
-    private var hasGallerySearch: Bool { model.section == .gallery && model.canBrowseGallery && gallery.advanced }
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(model.section.title)
-                .font(.system(size: 20, weight: .bold)).tracking(-0.2)
-                .accessibilityAddTraits(.isHeader)
-            Text(model.section == .gallery && model.canBrowseGallery
-                 ? GalleryFormat.subtitle(count: gallery.items.count, more: gallery.more) : model.section.subtitle)
-                .font(.system(size: 12.5)).foregroundStyle(palette.muted).lineLimit(1)
-            Spacer(minLength: 12)
-            if hasGallerySearch { search }
             if model.screen.sharing {
                 Button { model.screen.end() } label: { Label("Parar espelhamento", systemImage: "stop.circle") }
                     .buttonStyle(NexusPillStyle(compact: true))
             }
             notificationButton
         }
-        .frame(height: 58)
     }
 
-    private var search: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "magnifyingglass").foregroundStyle(palette.muted)
-            TextField("Buscar na galeria", text: $gallery.filters.name)
-                .textFieldStyle(.plain)
-            if !gallery.filters.name.isEmpty {
-                Button { gallery.filters.name = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                }.buttonStyle(.plain).accessibilityLabel("Limpar busca")
-            }
-        }
-        .padding(.horizontal, 13)
-        .frame(minWidth: 0, maxWidth: 210)
-        .frame(height: 34)
-        .background(palette.input, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.line) }
-    }
 }
 
 struct ConnectionBar: View {

@@ -1,5 +1,7 @@
 package com.nexus.mastersync.services
 
+import com.nexus.mastersync.ui.sculpture.SculptureEvent
+import com.nexus.mastersync.ui.sculpture.SculptureSignals
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -170,6 +172,7 @@ class TransferQueue(private val context: Context, private val sendTo: (String, J
                     recordSent(peer, out.item)
                     clearProgress(id)
                     mutableFeedback.value = "${out.item.name} enviado."
+                    SculptureSignals.emit(SculptureEvent.TransferComplete)
                     announce()
                 }
                 "fileError" -> abort(id, message.optString("message").take(150))
@@ -253,6 +256,7 @@ class TransferQueue(private val context: Context, private val sendTo: (String, J
         clearProgress(item.id)
         refreshReceived()
         mutableFeedback.value = "${item.name} recebido."
+        SculptureSignals.emit(SculptureEvent.TransferComplete)
         send(reply("fileComplete", item.id))
     }
 

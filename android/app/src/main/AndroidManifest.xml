@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -42,6 +43,8 @@
                 <data android:mimeType="*/*"/>
             </intent-filter>
         </activity>
+        <activity android:name=".ui.pairing.PairCaptureActivity" android:exported="false"
+            android:stateNotNeeded="true" android:theme="@style/Theme.Nexus.Scanner" />
         <activity android:name=".OpenOnMacActivity" android:exported="true"
             android:label="Abrir no Mac" android:icon="@drawable/ic_nexus_launcher"
             android:theme="@style/Theme.Nexus.Invisible" android:excludeFromRecents="true"

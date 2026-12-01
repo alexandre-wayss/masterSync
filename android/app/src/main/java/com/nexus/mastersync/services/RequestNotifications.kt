@@ -18,7 +18,7 @@ object RequestNotifications {
             .putExtra("open-share", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         manager.notify(1004, Notification.Builder(context, "screen-requests")
             .setSmallIcon(R.drawable.ic_nexus).setContentTitle("O Mac solicitou compartilhar sua tela")
-            .setContentText("Toque para aceitar ou recusar no Nexus.").setContentIntent(pending)
+            .setContentText("Toque para aceitar ou recusar no masterSync.").setContentIntent(pending)
             .setAutoCancel(true).build())
     }
 
@@ -40,7 +40,7 @@ object RequestNotifications {
             .putExtra("open-scan", true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         manager.notify(1002, Notification.Builder(context, "scan")
             .setSmallIcon(R.drawable.ic_nexus).setContentTitle("O Mac solicitou uma digitalização")
-            .setContentText("Toque para aceitar ou recusar no Nexus.").setContentIntent(pending)
+            .setContentText("Toque para aceitar ou recusar no masterSync.").setContentIntent(pending)
             .setAutoCancel(true).build())
     }
 

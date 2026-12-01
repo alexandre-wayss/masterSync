@@ -73,29 +73,36 @@ final class ClipboardSync: ObservableObject {
         if sync { forward?(text) }
     }
 
-    func receive(_ message: Message) {
-        guard message.sensitive != true, let text = message.text, Self.canSync(text) else { return }
-        apply(text)
-        if skipNext { skipNext = false; return }
+    @discardableResult
+    func receive(_ message: Message) -> Bool {
+        guard message.sensitive != true, let text = message.text, Self.canSync(text) else { return false }
+        let copied = writeText(text)
+        if skipNext { skipNext = false; return copied }
         record(text, source: .android)
+        return copied
     }
 
-    func receive(_ event: ADBClipboardEvent) {
+    @discardableResult
+    func receive(_ event: ADBClipboardEvent) -> Bool {
         switch event {
         case .text(let text):
             var message = Message("clipboard")
             message.text = text
-            receive(message)
+            return receive(message)
         case .image(let bytes, let mime):
-            applyImage(bytes, mime: mime)
+            return applyImage(bytes, mime: mime)
         }
     }
 
-    func apply(_ text: String) {
+    @discardableResult
+    func apply(_ text: String) -> Bool { writeText(text) }
+
+    private func writeText(_ text: String) -> Bool {
         board.clearContents()
-        board.setString(text, forType: .string)
+        let copied = board.setString(text, forType: .string)
         // Remember the write counter so the next poll cannot echo the received text.
         changeCount = board.changeCount
+        return copied
     }
 
     @discardableResult

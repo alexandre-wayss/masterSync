@@ -45,8 +45,19 @@ enum AndroidAppInstaller {
         packageList.split(whereSeparator: \.isNewline).contains { $0.trimmingCharacters(in: .whitespaces) == "package:" + directPackage }
     }
 
+    /// The command that opens the complete app on the phone straight in the QR reader, to pair it with the Mac.
+    static let openForPairingCommand = "am start -n \(completePackage)/\(completePackage).MainActivity --ez read-qr true"
+
+    /// How far a download is, as a whole percentage, or nil while the size is unknown.
+    static func percent(received: Int64, expected: Int64) -> Int? {
+        guard expected > 0 else { return nil }
+        return Int(min(100, max(0, received * 100 / expected)))
+    }
+
     /// Downloads the complete app from the latest release and checks it against the release's SHA256SUMS.txt.
-    static func downloadCompleteApp(session: URLSession = .shared) async throws -> URL {
+    /// [progress] gets the percentage downloaded (nil while the size is unknown), once per whole percent.
+    static func downloadCompleteApp(session: URLSession = .shared,
+                                    progress: @escaping @Sendable (Int?) -> Void = { _ in }) async throws -> URL {
         let (sumsData, sumsResponse) = try await session.data(from: releaseBase.appendingPathComponent("SHA256SUMS.txt"))
         guard (sumsResponse as? HTTPURLResponse)?.statusCode == 200 else {
             throw NexusError.transfer("Não consegui ler a versão mais recente no GitHub. Confira a internet e tente de novo.")
@@ -56,17 +67,62 @@ enum AndroidAppInstaller {
               let expected = checksum(for: name, in: sums) else {
             throw NexusError.transfer("A versão mais recente não tem o app completo do Android.")
         }
-        let (downloaded, response) = try await session.download(from: releaseBase.appendingPathComponent(name))
+        let (target, response) = try await download(releaseBase.appendingPathComponent(name), session: session, progress: progress)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            try? FileManager.default.removeItem(at: target)
             throw NexusError.transfer("O download do app falhou. Tente de novo.")
         }
-        let target = FileManager.default.temporaryDirectory.appendingPathComponent("masterSync-\(UUID().uuidString).apk")
-        try FileManager.default.moveItem(at: downloaded, to: target)
         let digest = SHA256.hash(data: try Data(contentsOf: target)).map { String(format: "%02x", $0) }.joined()
         guard digest == expected else {
             try? FileManager.default.removeItem(at: target)
             throw NexusError.transfer("O arquivo baixado não confere com a versão publicada. Nada foi instalado.")
         }
         return target
+    }
+
+    /// A download task whose progress is reported while it runs (the async `download(from:)` reports none).
+    private static func download(_ url: URL, session: URLSession,
+                                 progress: @escaping @Sendable (Int?) -> Void) async throws -> (URL, URLResponse) {
+        final class Tracker: @unchecked Sendable {
+            let lock = NSLock()
+            var task: URLSessionDownloadTask?
+            var observation: NSKeyValueObservation?
+            var last: Int?? = .none
+        }
+        let tracker = Tracker()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<(URL, URLResponse), Error>) in
+                let task = session.downloadTask(with: url) { location, response, error in
+                    tracker.lock.withLock { tracker.observation?.invalidate() }
+                    if let error { return continuation.resume(throwing: error) }
+                    guard let location, let response else { return continuation.resume(throwing: URLError(.badServerResponse)) }
+                    // The system deletes [location] when this handler returns: move it first.
+                    let target = FileManager.default.temporaryDirectory.appendingPathComponent("masterSync-\(UUID().uuidString).apk")
+                    do {
+                        try FileManager.default.moveItem(at: location, to: target)
+                        continuation.resume(returning: (target, response))
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+                let observation = task.observe(\.countOfBytesReceived) { task, _ in
+                    let value = percent(received: task.countOfBytesReceived, expected: task.countOfBytesExpectedToReceive)
+                    let changed = tracker.lock.withLock { () -> Bool in
+                        if case .some(let last) = tracker.last, last == value { return false }
+                        tracker.last = .some(value)
+                        return true
+                    }
+                    if changed { progress(value) }
+                }
+                tracker.lock.withLock {
+                    tracker.task = task
+                    tracker.observation = observation
+                }
+                progress(nil)
+                task.resume()
+            }
+        } onCancel: {
+            tracker.lock.withLock { tracker.task }?.cancel()
+        }
     }
 }

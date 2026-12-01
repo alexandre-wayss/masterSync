@@ -21,7 +21,7 @@ struct Dashboard: View {
     @State private var peerSearch = ""
     @State private var targetingFiles = false
     @State private var notificationsWidth: CGFloat = 0
-    @State private var remoteWidth: CGFloat = 0
+    @State private var remoteImmersive = false
     @State private var miniPresentation = MiniPlayerPresentation()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showNotices = false
@@ -41,47 +41,74 @@ struct Dashboard: View {
     @State private var volume: Double?
     @State private var wirelessClipboardSetup = false
     @State private var clipboardClear = false
+    @State private var showClipboardSync = false
+    @State private var showDeviceUSB = false
+    @State private var showAndroidInstall = true
+    @State private var settingsCategory = UtilitySettingsCategory.appearance
     @State private var revokePeer: Peer?
     @State private var replyNotice: NotificationSync.Notice?
     @State private var replyText = ""
     @State private var preview: URL?
     @AppStorage("library-date-grouping") private var libraryGrouping = LibraryDateGrouping.day
+    @AppStorage(SculptureAnimation.preference) private var sculptureAnimation = SculptureAnimation.full
 
     private var palette: NexusPalette { NexusPalette(scheme: scheme) }
     private var accent: Color { palette.accent }
 
+    private var remoteIsImmersive: Bool { model.section == .remote && remoteImmersive }
+
+    private let connectionPanelWidth: CGFloat = 350
+
+    private var showsConnectionPanel: Bool {
+        connectionGuide && onboardingStep != .welcome && onboardingStep != .features
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
-            Sidebar(model: model, pinnedApps: sidebarPinnedApps,
-                    openApp: { app in
-                        if canLaunchApps { model.launchAndroidApp(app); model.section = .remote } else { model.section = .apps }
-                    },
-                    manageApps: { model.section = .apps })
-            VStack(spacing: 0) {
-                ContentHeader(model: model, gallery: model.gallery, notificationButton: AnyView(notificationButton))
-                    .padding(.horizontal, 26)
-
-                if model.section == .conversation {
-                    conversationPanel
-                        .padding(.horizontal, 26)
-                        .padding(.bottom, 26)
-                        .onChange(of: model.selected?.id) { _, _ in chatDraft = "" }
-                } else if model.section == .sms {
-                    SmsScreen(model: model, sms: model.sms)
-                        .padding(.horizontal, 26)
-                        .padding(.bottom, 26)
-                } else {
-                    dashboardContent
+        VStack(spacing: 0) {
+            if !remoteIsImmersive {
+                HStack {
+                    Text("masterSync").font(.system(size: 13, weight: .bold))
+                    Spacer()
+                    DashboardToolbarActions(model: model, notificationButton: AnyView(notificationButton))
                 }
+                .padding(.leading, 84).padding(.trailing, 24).frame(height: 36)
+                EditorialNavigation(model: model)
+            }
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    if model.section == .conversation {
+                        conversationPanel
+                            .padding(.horizontal, 26)
+                            .padding(.bottom, 26)
+                            .onChange(of: model.selected?.id) { _, _ in chatDraft = "" }
+                    } else if model.section == .sms {
+                        SmsScreen(model: model, sms: model.sms)
+                            .padding(.horizontal, 26)
+                            .padding(.bottom, 26)
+                    } else if model.section == .overview {
+                        fixedOverview
+                    } else if model.section == .remote {
+                        remote
+                    } else {
+                        dashboardContent
+                    }
 
-                if model.section == .devices {
-                    ConnectionBar(model: model) { imported = true }
-                        .padding(.horizontal, 23).padding(.top, 12).padding(.bottom, 19)
+                    if model.section == .devices {
+                        ConnectionBar(model: model) { imported = true }
+                            .padding(.horizontal, 23).padding(.top, 12).padding(.bottom, 19)
+                    }
+                }
+                if showsConnectionPanel {
+                    Divider()
+                    connectionOnboarding
                 }
             }
-            .padding(.bottom, miniPlayerReserve)
+            if !remoteIsImmersive {
+                miniPlayerOverlay(maxHeight: 0, docked: true)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
-        .background { NexusBackdrop() }
+        .background { palette.canvas.ignoresSafeArea() }
         .onAppear { if seenScans == nil { seenScans = Set(scanPageIDs) } }
         .onChange(of: scanPageIDs) { _, ids in
             let known = seenScans ?? []
@@ -96,13 +123,16 @@ struct Dashboard: View {
                       onDelete: { model.files.trashReceived(page.id) })
         }
         .overlay {
-            GeometryReader { area in
-                miniPlayerOverlay(maxHeight: max(160, area.size.height - 40))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            if !remoteIsImmersive {
+                GeometryReader { area in
+                    miniPlayerOverlay(maxHeight: max(160, area.size.height - 40))
+                        .padding(.trailing, showsConnectionPanel ? connectionPanelWidth : 0)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
             }
         }
         .overlay(alignment: .bottom) {
-            if let toast = model.toast {
+            if model.section != .remote, let toast = model.toast {
                 Text(toast)
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(palette.ink)
                     .padding(.horizontal, 16).padding(.vertical, 10)
@@ -159,10 +189,13 @@ struct Dashboard: View {
             }
         }
         .sheet(isPresented: Binding(
-            get: { connectionGuide || model.invitation != nil || model.pending != nil },
-            set: { if !$0 { closeConnectionGuide() } }
+            get: { model.androidInstall != .idle || (connectionGuide ? !showsConnectionPanel : (model.invitation != nil || model.pending != nil)) },
+            set: { if !$0 { model.androidInstall != .idle ? model.dismissAndroidInstall() : closeConnectionGuide() } }
         )) {
-            if connectionGuide {
+            if model.androidInstall != .idle {
+                androidInstallModal
+                    .interactiveDismissDisabled(model.androidInstall.isBusy)
+            } else if connectionGuide {
                 switch onboardingStep {
                 case .welcome:
                     OnboardingWelcomeStep(onStart: { onboardingStep = .connect }, onSkip: { closeConnectionGuide() })
@@ -171,7 +204,7 @@ struct Dashboard: View {
                     OnboardingFeaturesStep(model: model, onFinish: { closeConnectionGuide(); model.section = .overview })
                         .frame(width: 480)
                 default:
-                    connectionOnboarding
+                    EmptyView()
                 }
             } else {
                 pairing
@@ -233,9 +266,28 @@ struct Dashboard: View {
         }
     }
 
+    private var fixedOverview: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let problem = model.problem ?? model.networkProblem {
+                Label(problem, systemImage: "exclamationmark.circle")
+                    .lineLimit(1).help(problem).foregroundStyle(palette.accent)
+                    .padding(.horizontal, 26)
+            }
+            // This viewport excludes the navigation, any warning and the docked player.
+            GeometryReader { viewport in
+                overview(size: viewport.size)
+                    .padding(.horizontal, 26)
+                    .frame(maxWidth: 1650)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .coordinateSpace(name: SculptureViewport.scroll)
+        }
+        .padding(.top, 4).padding(.bottom, 10)
+    }
+
     private var dashboardContent: some View {
-        GeometryReader { viewport in
-            ScrollViewReader { scroll in
+        GeometryReader { _ in
+            ScrollViewReader { _ in
                 SnapshotAwareScroll {
                     VStack(alignment: .leading, spacing: 20) {
                         if let problem = model.problem ?? model.networkProblem {
@@ -247,15 +299,15 @@ struct Dashboard: View {
                         }
 
                         switch model.section {
-                        case .overview: overview(size: viewport.size)
+                        case .overview: EmptyView()
                         case .conversation: EmptyView()
-                        case .devices: devices.frame(maxWidth: 760, alignment: .leading)
-                        case .clipboard: clipboard.frame(maxWidth: 760, alignment: .leading)
+                        case .devices: devices.frame(maxWidth: 1040).frame(maxWidth: .infinity)
+                        case .clipboard: clipboard.frame(maxWidth: 1040).frame(maxWidth: .infinity)
                         case .gallery: gallery
                         case .files: files
                         case .notifications: notifications
-                        case .remote: remote
-                        case .settings: settings.frame(maxWidth: 760, alignment: .leading)
+                        case .remote: EmptyView()
+                        case .settings: settings.frame(maxWidth: 1040).frame(maxWidth: .infinity)
                         case .apps: appsScreen
                         case .sms: EmptyView()
                         case .calls, .webcam: ComingSoonView(section: model.section)
@@ -274,6 +326,7 @@ struct Dashboard: View {
 
     private func overview(size: CGSize) -> some View {
         let phone = model.selected?.name ?? "Seu Android"
+        let media = model.currentMediaState
         // The phone's latest photos when the gallery is on; otherwise the photos received on this Mac.
         let recent: [OverviewPhoto] = model.canBrowseGallery
             ? model.gallery.items.prefix(5).map { OverviewPhoto(id: $0.id, image: model.gallery.thumbnails[$0.id], isVideo: !$0.mime.hasPrefix("image/")) }
@@ -282,10 +335,29 @@ struct Dashboard: View {
             name: phone, active: model.active, battery: model.selectedStatus?.battery, charging: model.selectedStatus?.charging == true,
             controls: QuickControls.items(model.quickControlInputs),
             notices: model.notifications.notices.filter { $0.peer == model.selected?.id }, recent: recent,
+            pins: pinnedApps, pinIcons: model.launcherIcons, connecting: model.pending != nil, startingNetwork: model.connecting,
+            sculpture: EditorialSculptureState(
+                peer: model.selected?.id, active: model.active,
+                connecting: model.pending != nil,
+                transfer: model.files.progress.first { $0.peer == model.selected?.id }.map(EditorialSculptureState.Transfer.init),
+                charging: model.selectedStatus?.charging == true,
+                mediaSpeed: media?.playing == true ? Float(min(1.5, abs(media?.speed ?? 1))) : 0,
+                takingPhoto: model.sculptureCameraPending,
+                error: model.problem ?? model.networkProblem
+            ),
             audioOutput: MediaOutput.current(audioOnlyActive: model.screen.audioOnlyActive, controlActive: model.screen.usbActive),
             audioBusy: model.screen.connecting, audioLocked: model.screen.usbActive && !model.screen.audioOnlyActive)
         var actions = OverviewActions()
         actions.control = { model.section = .remote }
+        actions.openApps = { model.section = .apps }
+        actions.openApp = { app in
+            if canLaunchApps {
+                model.launchAndroidApp(app)
+                model.section = .remote
+            } else {
+                model.section = .apps
+            }
+        }
         actions.sendFile = model.canSendFiles ? { imported = true } : nil
         actions.photo = model.canRequestPhoto && !model.cameraPending ? { model.requestInstantPhoto() } : nil
         actions.scan = model.canRequestScan ? { model.requestScan() } : nil
@@ -308,9 +380,12 @@ struct Dashboard: View {
             if let peer = model.selected?.id, model.active, let alert = model.batteryMessages[peer] {
                 Label(alert, systemImage: "battery.25percent")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(palette.accent)
+                    .lineLimit(1).help(alert)
             }
         })
-        return OverviewScreen(data: data, actions: actions, extras: extras)
+        return OverviewScreen(data: data, actions: actions, extras: extras,
+                              availableWidth: max(0, min(size.width, 1650) - 52), availableHeight: size.height,
+                              sculptureEntrance: model.sculptureEntrance, sculptureEvents: model.sculptureEvents.eraseToAnyPublisher())
     }
 
     private var launcherPins: [String: [String]] {
@@ -338,19 +413,21 @@ struct Dashboard: View {
         }
         actions.togglePin = { id in setPinned(id, peer: peer, pinned: !pins.contains(id)) }
         actions.refresh = { model.refreshLauncher() }
+        actions.requestIcons = { model.requestLauncherIcons(for: $0) }
         actions.setupWireless = { openWirelessControlGuide() }
         actions.focusSession = { model.section = .remote }
         actions.closeSession = { screen.endAll() }
         let session: AppsSession? = (screen.inAppControl || screen.inAppStarting || (screen.controlling && screen.sharing))
-            ? AppsSession(title: "Controle do celular", state: screen.inAppStarting ? "Conectando…" : "Em andamento") : nil
+            ? AppsSession(title: "Controle do celular", state: screen.inAppStarting ? "Conectando…" : "Em andamento",
+                          confirmed: screen.inAppControl || (screen.controlling && screen.sharing)) : nil
         let data = AppsScreenData(
             phoneName: model.selected?.name ?? "celular", apps: apps, listLoaded: model.launcherLists[peer] != nil, pins: pins,
             icons: model.launcherIcons, active: model.active, launcherAvailable: model.launcherAvailable, canLaunch: canLaunchApps,
             needsWirelessSetup: model.wirelessControlDevice(for: peer) == nil, session: session)
-        return AppsScreen(data: data, actions: actions)
+        return AppsScreen(data: data, actions: actions).id(peer)
     }
 
-    /// Changes when the pins, the phone or the phone's app list change, so icons are requested for what the side bar shows.
+    /// Changes when the pins, the phone or the phone's app list change, so icons are requested for what the overview shows.
     private var launcherIconsKey: [String] {
         let peer = model.selected?.id ?? ""
         return (launcherPins[peer] ?? []) + [peer, model.launcherLists[peer] == nil ? "" : "ready"]
@@ -361,7 +438,7 @@ struct Dashboard: View {
         launcherIconsKey + ["\(model.launcherIcons.count)", model.shortcutsEnabled ? "on" : "off"]
     }
 
-    private var sidebarPinnedApps: [AndroidApp] {
+    private var pinnedApps: [AndroidApp] {
         let peer = model.selected?.id ?? ""
         let apps = model.launcherLists[peer] ?? []
         return AppsCatalog.sidebarPins(AppsCatalog.pinned(apps, ids: launcherPins[peer] ?? []))
@@ -372,13 +449,12 @@ struct Dashboard: View {
             && !model.screen.preparingControl && !model.screen.inAppStarting
     }
 
-    /// The floating player: the phone's current track, collapsed or expanded, with the sound output choice.
-    @ViewBuilder private func miniPlayerOverlay(maxHeight: CGFloat) -> some View {
+    /// The phone's current track, docked or expanded, with the sound output choice.
+    @ViewBuilder private func miniPlayerOverlay(maxHeight: CGFloat, docked: Bool = false) -> some View {
         let screen = model.screen
         let media = model.currentMediaState
-        let track = MiniPlayerPresentation.trackKey(title: media?.title, artist: media?.artist)
-        let mode = miniPresentation.view(hasMedia: media != nil, track: track)
-        if let media, mode != .hidden {
+        let mode = miniPresentation.view(hasMedia: media != nil)
+        if let media, docked ? mode == .mini : mode == .full {
             let output = MediaOutput.current(audioOnlyActive: screen.audioOnlyActive, controlActive: screen.usbActive)
             MiniPlayer(
                 state: media, art: media.artKey.flatMap { model.mediaArt[$0] }, phoneName: model.selected?.name ?? "Celular",
@@ -393,8 +469,9 @@ struct Dashboard: View {
                 onPick: { model.mediaPlay(queueItem: $0) },
                 onOutput: { chooseAudioOutput($0) },
                 onToggleExpanded: { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { miniPresentation.toggleExpanded() } },
-                onClose: { miniPresentation.dismiss(track: track) }, maxHeight: maxHeight)
-            .padding(.trailing, 24).padding(.bottom, 20)
+                maxHeight: maxHeight, docked: docked)
+            // Both modes meet the same window edges during the transition.
+            .padding(.trailing, 24).padding(.bottom, 16)
             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .bottomTrailing)))
         }
     }
@@ -409,13 +486,6 @@ struct Dashboard: View {
         case .phone:
             model.screen.stopUSB()
         }
-    }
-
-    /// Room kept under the screens so the collapsed player does not cover their lower right corner.
-    private var miniPlayerReserve: CGFloat {
-        let media = model.currentMediaState
-        let track = MiniPlayerPresentation.trackKey(title: media?.title, artist: media?.artist)
-        return miniPresentation.view(hasMedia: media != nil, track: track) == .mini ? 84 : 0
     }
 
     private func outputVolume(setTo level: Int? = nil) async -> Double? {
@@ -988,122 +1058,199 @@ struct Dashboard: View {
     }
 
     private var devices: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            card("Rede local", icon: "wifi") {
-                Text("O Mac usa a rede local para receber conexões dos celulares que você autorizar.")
-                    .foregroundStyle(palette.muted)
-                HStack {
-                    Button("Conectar Android") { connectionGuide = true }
-                        .buttonStyle(NexusPillStyle(prominent: true))
-                    if model.active {
-                        Button("Configurar controle e áudio por Wi-Fi") {
-                            guidePeer = model.selected?.id
-                            connectionGuide = true
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 22) {
+            utilityHeader("Dispositivos", detail: "Gerencie conexões e autorizações.") {
+                Button(model.active ? "Conectar outro Android" : "Conectar Android") {
+                    guidePeer = nil
+                    connectionGuide = true
                 }
-                if model.serviceReady {
-                    HStack {
-                        Button("Gerar QR para USB") { model.pair(usb: true) }
-                        Spacer()
-                        Button("Desativar rede local") { model.disableNetwork() }
-                    }
-                    if let port = model.networkPort {
-                        Text("Para usar USB, execute `adb -d reverse tcp:\(port) tcp:\(port)` antes de ler o QR.")
-                            .font(.caption).foregroundStyle(palette.muted).textSelection(.enabled)
-                    }
-                } else {
-                    HStack {
-                        Button("Ativar rede local") { model.enableNetwork() }
-                            .buttonStyle(NexusPillStyle(prominent: true)).disabled(model.connecting)
-                        if model.otherCopyRunning { Button("Mostrar outra cópia") { model.showOtherCopy() } }
-                    }
-                    if model.connecting { ProgressView("Iniciando serviço…").controlSize(.small) }
-                }
+                .buttonStyle(UtilityButtonStyle(kind: model.active ? .secondary : .primary))
             }
-            androidAppCard
-            card("Celulares autorizados", icon: "checkmark.shield") {
-                if model.peers.isEmpty { empty("Nenhum celular autorizado.") }
-                ForEach(model.peers) { peer in
-                    HStack {
-                        Image(systemName: "iphone").font(.title2).foregroundStyle(accent)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(peer.name).fontWeight(.medium)
-                            Text(peer.model + (model.online.contains(peer.id) ? " • Conectado" : " • Desconectado"))
-                                .font(.caption).foregroundStyle(palette.muted)
-                        }
-                        Spacer()
-                        if model.selected?.id == peer.id { Label("Selecionado", systemImage: "checkmark").foregroundStyle(palette.muted) }
-                        else { Button("Selecionar") { model.selectedID = peer.id } }
-                        Button("Revogar", role: .destructive) { revokePeer = peer }
-                    }.padding(.vertical, 4)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 32) {
+                    deviceOverview.frame(minWidth: 370, maxWidth: .infinity, alignment: .leading)
+                    deviceTools.frame(width: 300, alignment: .leading)
                 }
+                VStack(alignment: .leading, spacing: 22) { deviceOverview; deviceTools }
+            }
+        }
+        .tint(palette.ink)
+    }
+
+    private var deviceOverview: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Divider()
+            if let peer = model.selected {
+                HStack(spacing: 10) {
+                    Image(systemName: "laptopcomputer")
+                    Image(systemName: model.active ? "link" : "link.badge.plus")
+                        .foregroundStyle(model.active ? palette.connected : palette.muted)
+                    Image(systemName: "iphone")
+                }
+                .font(.title3)
+                .accessibilityHidden(true)
+                HStack {
+                    Text(peer.name).font(.title2.weight(.semibold))
+                    Spacer(minLength: 6)
+                    Label(model.active ? "Conectado" : "Desconectado",
+                          systemImage: model.active ? "checkmark.circle.fill" : "circle")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(model.active ? palette.connected : palette.muted)
+                }
+                if model.active {
+                    if let status = model.selectedStatus, let battery = status.battery {
+                        Label("Bateria \(battery)%", systemImage: status.charging == true ? "battery.100percent.bolt" : "battery.75percent")
+                            .font(.callout).foregroundStyle(palette.muted)
+                    }
+                    HStack {
+                        Button("Configurar Wi-Fi", action: openWirelessControlGuide)
+                            .buttonStyle(UtilityButtonStyle(kind: .primary))
+                        Button("Configurar USB") { showDeviceUSB = true }
+                            .buttonStyle(UtilityButtonStyle())
+                            .disabled(!model.serviceReady)
+                            .popover(isPresented: $showDeviceUSB) {
+                                deviceUSBOptions.padding(16).frame(width: 300)
+                            }
+                    }
+                }
+            } else {
+                empty("Conecte um Android para começar.")
+            }
+            Divider()
+            Text("Celulares autorizados").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            if model.peers.isEmpty { empty("Nenhum celular autorizado.") }
+            ForEach(model.peers) { peer in
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(peer.name).fontWeight(.semibold)
+                        Text(peer.model + (model.online.contains(peer.id) ? " · Conectado" : " · Desconectado"))
+                            .font(.caption).foregroundStyle(palette.muted)
+                    }
+                    Spacer(minLength: 4)
+                    if model.selected?.id == peer.id {
+                        Label("Selecionado", systemImage: "checkmark").font(.caption).foregroundStyle(palette.muted)
+                    } else {
+                        Button("Selecionar") { model.selectedID = peer.id }.buttonStyle(UtilityButtonStyle())
+                    }
+                    Button("Revogar", role: .destructive) { revokePeer = peer }
+                        .buttonStyle(UtilityButtonStyle(kind: .destructive))
+                }
+                .padding(.vertical, 4)
+                Divider()
             }
         }
     }
 
-    private var clipboard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            card("Sincronização automática", icon: Section.clipboard.icon) {
-                Toggle("Sincronizar texto e imagens", isOn: Binding(get: { model.clipboardSyncActive }, set: { model.setClipboardSync($0) }))
-                Text("Copie em um dispositivo e cole no outro. No Android, escolha o Teclado Nexus para copiar de outros aplicativos e mantenha a conexão em segundo plano.")
-                    .foregroundStyle(palette.muted)
-                Toggle("Guardar histórico de texto neste Mac", isOn: $model.historyEnabled)
-                HStack {
-                    Button(model.clipboard.skipNext ? "Próximo item será ignorado" : "Ignorar próximo item") {
-                        model.clipboard.ignoreNext()
-                    }.disabled(model.clipboard.skipNext || !model.clipboardEnabled)
-                    Spacer()
-                    Button("Limpar histórico", role: .destructive) { clipboardClear = true }.disabled(model.clipboard.items.isEmpty)
-                }
-                if let error = model.clipboard.error { Text(error).foregroundStyle(.orange) }
-            }
-            card("Sincronização por Wi-Fi ou USB", icon: "wifi") {
-                Text("Receba textos e imagens do Android com seu teclado atual. Para Wi-Fi, use a Depuração sem fio nas configurações do celular.")
-                    .foregroundStyle(palette.muted)
-                if let transport = model.adbClipboard.transport {
-                    Button(transport == .usb ? "Parar sincronização USB" : "Parar sincronização Wi-Fi") {
-                        model.adbClipboard.stop(userInitiated: true)
-                    }.buttonStyle(NexusPillStyle())
-                } else {
-                    HStack {
-                        if let device = model.adbClipboard.wirelessDevice {
-                            Button("Ativar sincronização Wi-Fi") { model.adbClipboard.startWiFi(device: device) }
-                                .buttonStyle(NexusPillStyle(prominent: true))
+    private var deviceTools: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text("Instalação e rede").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Divider()
+            DisclosureGroup("Aplicativo Android", isExpanded: $showAndroidInstall) { androidAppCard.padding(.top, 8) }
+            Divider()
+            DisclosureGroup("Rede local") {
+                VStack(alignment: .leading, spacing: 8) {
+                    empty("O Mac usa a rede local para receber conexões dos celulares que você autorizar.")
+                    if model.serviceReady {
+                        Button("Desativar rede local") { model.disableNetwork() }.buttonStyle(UtilityButtonStyle())
+                    } else {
+                        Button("Ativar rede local") { model.enableNetwork() }
+                            .buttonStyle(UtilityButtonStyle(kind: .primary)).disabled(model.connecting)
+                        if model.otherCopyRunning {
+                            Button("Mostrar outra cópia") { model.showOtherCopy() }.buttonStyle(UtilityButtonStyle())
                         }
-                        Button("Configurar Wi-Fi") { wirelessClipboardSetup = true }
-                            .buttonStyle(NexusPillStyle(prominent: model.adbClipboard.wirelessDevice == nil))
-                        Button("Ativar sincronização USB") { model.adbClipboard.startUSB() }
-                            .buttonStyle(NexusPillStyle())
+                        if model.connecting { ProgressView("Iniciando serviço…").controlSize(.small) }
                     }
                 }
-                if let status = model.adbClipboard.status { empty(status) }
+                .padding(.top, 8)
             }
-            card("Histórico", icon: "clock.arrow.circlepath") {
-                if model.clipboard.items.isEmpty { empty("Nenhum item guardado.") }
-                ForEach(model.clipboard.items.sorted { ($0.pinned ? 0 : 1, -$0.date.timeIntervalSince1970) <
-                    ($1.pinned ? 0 : 1, -$1.date.timeIntervalSince1970) }) { item in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(item.text).lineLimit(2).textSelection(.enabled)
-                            HStack(spacing: 4) {
-                                if let source = item.source {
-                                    Image(systemName: source == .mac ? "laptopcomputer" : "iphone").accessibilityHidden(true)
-                                    Text(source == .mac ? "Mac ·" : "Celular ·")
-                                }
-                                Text(item.date, style: .relative)
-                            }.font(.caption).foregroundStyle(palette.muted)
-                        }
-                        Spacer()
-                        Button { model.clipboard.apply(item.text) } label: { Image(systemName: "document.on.document") }
-                            .help("Copiar texto").accessibilityLabel("Copiar texto")
-                        Button { model.clipboard.pin(item.id) } label: { Image(systemName: item.pinned ? "pin.fill" : "pin") }
-                            .help(item.pinned ? "Desafixar" : "Fixar").accessibilityLabel(item.pinned ? "Desafixar" : "Fixar")
-                        Button(role: .destructive) { model.clipboard.delete(item.id) } label: { Image(systemName: "trash") }
-                            .help("Excluir item").accessibilityLabel("Excluir item")
-                    }.padding(.vertical, 3)
-                    Divider()
+            Divider()
+            DisclosureGroup("Pareamento USB") { deviceUSBOptions.padding(.top, 8) }
+        }
+    }
+
+    private var deviceUSBOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let port = model.networkPort {
+                Text("Antes de ler o QR, execute `adb -d reverse tcp:\(port) tcp:\(port)`.")
+                    .font(.caption).foregroundStyle(palette.muted).textSelection(.enabled)
+            } else {
+                empty("Ative a rede local para gerar o QR.").font(.caption)
+            }
+            Button("Gerar QR para USB") {
+                showDeviceUSB = false
+                model.pair(usb: true)
+            }
+            .buttonStyle(UtilityButtonStyle()).disabled(!model.serviceReady)
+        }
+    }
+
+    private var clipboard: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            utilityHeader("Área de transferência", detail: "Histórico de texto guardado neste Mac.") {
+                Button("Sincronização") { showClipboardSync.toggle() }
+                    .buttonStyle(UtilityButtonStyle())
+                    .popover(isPresented: $showClipboardSync) { clipboardSyncOptions }
+                Button("Limpar histórico", role: .destructive) { clipboardClear = true }
+                    .buttonStyle(UtilityButtonStyle(kind: .destructive))
+                    .disabled(model.clipboard.items.isEmpty)
+            }
+            ClipboardHistoryView(clipboard: model.clipboard)
+        }
+    }
+
+    private var clipboardSyncOptions: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sincronização").font(.headline)
+            Toggle("Sincronizar texto e imagens", isOn: Binding(get: { model.clipboardSyncActive }, set: { model.setClipboardSync($0) }))
+            empty("No Android, escolha o Teclado Nexus para copiar de outros aplicativos e mantenha a conexão em segundo plano.")
+                .font(.caption)
+            Toggle("Guardar histórico de texto neste Mac", isOn: $model.historyEnabled)
+            Button(model.clipboard.skipNext ? "Próximo item será ignorado" : "Ignorar próximo item") {
+                model.clipboard.ignoreNext()
+            }
+            .buttonStyle(UtilityButtonStyle()).disabled(model.clipboard.skipNext || !model.clipboardEnabled)
+            if let error = model.clipboard.error {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(UtilityColor.warning(scheme))
+            }
+            Divider()
+            Text("Wi-Fi ou USB").font(.headline)
+            empty("Use seu teclado atual no Android. Para Wi-Fi, ative a Depuração sem fio.").font(.caption)
+            if let transport = model.adbClipboard.transport {
+                Button(transport == .usb ? "Parar sincronização USB" : "Parar sincronização Wi-Fi") {
+                    model.adbClipboard.stop(userInitiated: true)
                 }
+                .buttonStyle(UtilityButtonStyle())
+            } else {
+                if let device = model.adbClipboard.wirelessDevice {
+                    Button("Ativar sincronização Wi-Fi") { model.adbClipboard.startWiFi(device: device) }
+                        .buttonStyle(UtilityButtonStyle(kind: .primary))
+                }
+                HStack {
+                    Button("Configurar Wi-Fi") {
+                        showClipboardSync = false
+                        wirelessClipboardSetup = true
+                    }
+                    Button("Ativar sincronização USB") { model.adbClipboard.startUSB() }
+                }
+                .buttonStyle(UtilityButtonStyle())
+            }
+            if let status = model.adbClipboard.status { empty(status) }
+        }
+        .toggleStyle(UtilityToggleStyle())
+        .padding(18).frame(width: 380)
+    }
+
+    private func utilityHeader<Actions: View>(_ title: String, detail: String, @ViewBuilder actions: () -> Actions) -> some View {
+        let controls = actions()
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top) {
+                UtilityHeading(title: title, detail: detail)
+                Spacer(minLength: 16)
+                HStack(spacing: 6) { controls }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                UtilityHeading(title: title, detail: detail)
+                HStack(spacing: 6) { controls }
             }
         }
     }
@@ -1266,7 +1413,9 @@ struct Dashboard: View {
     private var remote: some View {
         let screen = model.screen
         let controlActive = (screen.controlling && screen.sharing) || screen.inAppControl
-        let live = controlActive || screen.usbActive
+        let separateWindow = screen.usbActive && !screen.audioOnlyActive
+        let hasPicture = screen.inAppControl || screen.frame != nil
+        let waiting = screen.inAppStarting || screen.preparingControl || screen.requesting || screen.connecting
         let route = ScreenMirror.controlRoute(hasWirelessADB: model.wirelessControlDevice(for: model.selected?.id) != nil,
                                               scrcpyInstalled: screen.scrcpyInstalled, inAppAvailable: screen.inAppAvailable)
         let tools: [(String, String, Bool, () -> Void)] = [
@@ -1274,134 +1423,227 @@ struct Dashboard: View {
             ("chevron.left", "Voltar", controlActive, { screen.pressSystemKey(home: false) }),
             ("bell.badge", "Tocar celular", model.canFindPhone, { model.findPhone() }),
             ("arrow.up.doc", "Enviar arquivo", model.canSendFiles, { imported = true }),
-            ("macwindow", "Janela separada", !(screen.connecting || (screen.usbActive && screen.audioOnlyActive)), {
+            ("macwindow", screen.usbActive && !screen.audioOnlyActive ? "Fechar janela separada" : "Janela separada", !(screen.connecting || (screen.usbActive && screen.audioOnlyActive)), {
                 if screen.usbActive && !screen.audioOnlyActive { screen.stopUSB() }
                 else if let device = model.wirelessControlDevice(for: model.selected?.id) { screen.launchScrcpy(audioOnly: false, wireless: device) }
                 else { openWirelessControlGuide() }
             }),
-            ("speaker.wave.2", "Ouvir no Mac", !(screen.connecting || (screen.usbActive && !screen.audioOnlyActive)), {
+            ("speaker.wave.2", screen.usbActive && screen.audioOnlyActive ? "Parar áudio no Mac" : "Ouvir no Mac", !(screen.connecting || (screen.usbActive && !screen.audioOnlyActive)), {
                 if screen.usbActive && screen.audioOnlyActive { screen.stopUSB() }
                 else if let device = model.wirelessControlDevice(for: model.selected?.id) { screen.launchScrcpy(audioOnly: true, wireless: device) }
                 else { openWirelessControlGuide() }
             }),
         ]
-        // One layout whose arrangement changes with the width, so the phone view is never built twice.
-        let sideBySide = remoteWidth >= 676
-        let layout = sideBySide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-        return VStack(alignment: .leading, spacing: 0) {
-            WidthProbe(width: $remoteWidth)
-            layout {
-                remotePhoneStage
-                remoteSide(live: live, controlActive: controlActive, route: route, tools: tools)
-                    .frame(width: sideBySide ? 300 : nil)
-            }
+        return VStack(spacing: 8) {
+            remoteHeader(controlActive: controlActive, separateWindow: separateWindow, waiting: waiting, route: route)
+            RemoteStage(display: screen.display, liveControl: screen.inAppControl, frame: screen.frame,
+                        separateWindow: separateWindow, waiting: waiting, previewRequested: screen.requesting,
+                        sculpture: EditorialSculptureState(peer: model.selected?.id, active: model.active, connecting: waiting),
+                        canDrop: model.canSendFiles, sendFiles: { model.sendDroppedFiles($0) },
+                        gesture: { screen.gesture(from: $0, to: $1) })
+                .frame(maxWidth: remoteIsImmersive ? .infinity : 1100, maxHeight: .infinity)
+            Divider()
+            remoteControls(tools, controlActive: controlActive, separateWindow: separateWindow,
+                           hasPicture: hasPicture, waiting: waiting)
+            remoteFeedback
         }
+        .padding(.horizontal, remoteIsImmersive ? 12 : 24)
+        .padding(.top, remoteIsImmersive ? 16 : 10)
+        .padding(.bottom, 10)
+        .foregroundStyle(palette.ink)
+        .background(palette.canvas)
+        .onChange(of: hasPicture) { _, visible in
+            if !visible { remoteImmersive = false }
+        }
+        .onDisappear { remoteImmersive = false }
     }
 
-    private var remotePhoneStage: some View {
-        embeddedPhone(height: 600)
-            .frame(maxWidth: .infinity, minHeight: 640)
-            .padding(.vertical, 20)
-            .glassPanel(radius: 22)
-    }
-
-    private func remoteSide(live: Bool, controlActive: Bool, route: ScreenMirror.ControlRoute,
-                            tools: [(String, String, Bool, () -> Void)]) -> some View {
-        let screen = model.screen
+    private func remoteHeader(controlActive: Bool, separateWindow: Bool, waiting: Bool,
+                              route: ScreenMirror.ControlRoute) -> some View {
         let routeName = switch route {
         case .inApp: "Dentro do app"
         case .scrcpy: "Janela do scrcpy"
         case .mirror: "Compartilhamento de tela"
         }
-        return VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    StatusDot(color: live ? .red : palette.fill, pulsing: live, size: 8)
-                    Text(live ? "Controle ao vivo" : (model.active ? "Pronto para controlar" : "Aguardando conexão"))
-                        .font(.system(size: 13, weight: .bold))
-                }
-                Text("Use mouse e teclado do Mac para controlar o celular. Clique direito é Voltar; arraste arquivos para a tela para enviá-los.")
-                    .font(.system(size: 12.5)).foregroundStyle(palette.muted).lineSpacing(2)
-                Button {
-                    if controlActive || screen.inAppStarting { screen.endAll() } else { startControl() }
-                } label: {
-                    Text(controlActive || screen.inAppStarting ? "Encerrar controle" : "Iniciar controle")
-                        .font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity).padding(.vertical, 9)
-                        .background(palette.panel2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.line) }
-                }
-                .buttonStyle(.plain)
-                .disabled(!(controlActive || screen.inAppStarting || canStartControl))
-                if screen.connecting { ProgressView("Conectando ao Android…").controlSize(.small) }
-                if let feedback = screen.feedback, !screen.requesting { empty(feedback).font(.system(size: 12)) }
+        let status = if waiting { "Conectando…" }
+            else if controlActive || separateWindow { "Controle ativo" }
+            else if model.screen.frame != nil { "Prévia ativa" }
+            else if model.active { "Conectado" } else { "Desconectado" }
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(model.selected?.name ?? "Controle remoto")
+                    .font(remoteIsImmersive ? .headline : .title2.weight(.semibold))
+                    .lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text([remoteIsImmersive ? "Modo imersivo" : separateWindow ? "Janela separada" : routeName,
+                      model.active ? "Rede local" : nil].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(palette.muted)
             }
-            .padding(16)
-            .glassPanel(radius: 20)
+            Spacer()
+            Label(status, systemImage: waiting ? "circle.dotted" : "circle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(waiting ? palette.secondary : model.active || controlActive || separateWindow ? palette.connected : palette.muted)
+        }
+        .frame(maxWidth: remoteIsImmersive ? .infinity : 1020)
+    }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                ForEach(Array(tools.enumerated()), id: \.offset) { _, tool in
-                    Button { tool.3() } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: tool.0).font(.system(size: 18))
-                            Text(tool.1).font(.system(size: 11.5)).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!tool.2).opacity(tool.2 ? 1 : 0.4)
-                    .accessibilityLabel(tool.1)
-                }
-            }
-            .padding(10)
-            .glassPanel(radius: 20)
+    private func remoteControls(_ tools: [(String, String, Bool, () -> Void)], controlActive: Bool,
+                                separateWindow: Bool, hasPicture: Bool, waiting: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            remoteControlRow(tools, controlActive: controlActive, separateWindow: separateWindow,
+                             hasPicture: hasPicture, waiting: waiting, iconOnly: false)
+            remoteControlRow(tools, controlActive: controlActive, separateWindow: separateWindow,
+                             hasPicture: hasPicture, waiting: waiting, iconOnly: true)
+        }
+        .frame(maxWidth: .infinity)
+    }
 
-            VStack(alignment: .leading, spacing: 8) {
-                infoRow("Aparelho", model.selected?.name ?? "—")
-                infoRow("Rota", routeName)
-                infoRow("Conexão", model.active ? "Rede local" : "Desconectado")
-                HStack(spacing: 8) {
-                    if screen.requesting {
-                        ProgressView().controlSize(.small)
-                        Text("Autorize a prévia no Android.").font(.system(size: 12)).foregroundStyle(palette.muted)
-                    } else if screen.sharing {
-                        Button("Parar prévia") { screen.end() }.buttonStyle(NexusPillStyle(compact: true))
-                        Button("Ampliar") { openWindow(id: "mirror") }.buttonStyle(NexusPillStyle(compact: true))
-                    } else {
-                        Button("Mostrar prévia") { model.requestMirror() }
-                            .buttonStyle(NexusPillStyle(compact: true)).disabled(!model.canMirror)
-                            .help("Autorize o espelhamento no Android para mostrar a prévia.")
-                    }
-                    Spacer()
-                    Menu {
-                        Button("Configurar Wi-Fi") { wirelessClipboardSetup = true }
-                        Button("Controlar por USB") { screen.launchScrcpy(audioOnly: false) }
-                            .disabled(screen.usbActive || screen.connecting)
-                        Button("Ouvir por USB") { screen.launchScrcpy(audioOnly: true) }
-                            .disabled(screen.usbActive || screen.connecting)
-                    } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).fixedSize()
-                    .accessibilityLabel("Opções de conexão")
+    private func remoteControlRow(_ tools: [(String, String, Bool, () -> Void)], controlActive: Bool,
+                                  separateWindow: Bool, hasPicture: Bool, waiting: Bool, iconOnly: Bool) -> some View {
+        let screen = model.screen
+        let primaryTitle = waiting ? "Cancelar" : controlActive || separateWindow ? "Encerrar controle" : "Iniciar controle"
+        return HStack(spacing: 3) {
+            if !remoteIsImmersive {
+                Button(primaryTitle) {
+                    if separateWindow || screen.connecting { screen.stopUSB() }
+                    else if controlActive || waiting { screen.endAll() }
+                    else { startControl() }
                 }
-                .padding(.top, 4)
+                .buttonStyle(UtilityButtonStyle(kind: waiting ? .secondary : controlActive || separateWindow ? .destructive : .primary))
+                .disabled(!waiting && !controlActive && !separateWindow && !canStartControl)
             }
-            .font(.system(size: 12.5))
-            .padding(16)
-            .glassPanel(radius: 20)
+            ForEach(Array(tools.enumerated()), id: \.offset) { index, tool in
+                if !remoteIsImmersive || [0, 1, 3, 5].contains(index) {
+                    Button(action: tool.3) {
+                        Label(tool.1, systemImage: tool.0)
+                            .labelStyle(iconOnly || remoteIsImmersive ? AnyRemoteLabelStyle.icons : AnyRemoteLabelStyle.full)
+                    }
+                    .buttonStyle(UtilityButtonStyle(kind: .tertiary))
+                    .disabled(!tool.2).accessibilityLabel(tool.1).help(tool.1)
+                }
+            }
+            if hasPicture {
+                Button(remoteIsImmersive ? "Sair do modo imersivo" : "Modo imersivo") { remoteImmersive.toggle() }
+                    .buttonStyle(UtilityButtonStyle())
+                    .keyboardShortcut(remoteIsImmersive ? .cancelAction : nil)
+            }
+            if remoteIsImmersive {
+                if controlActive {
+                    Button("Encerrar", role: .destructive) { screen.endAll() }
+                        .buttonStyle(UtilityButtonStyle(kind: .destructive))
+                } else if screen.sharing {
+                    Button("Parar prévia") { screen.end() }
+                        .buttonStyle(UtilityButtonStyle(kind: .tertiary))
+                }
+            } else {
+                if screen.sharing {
+                    Button { openWindow(id: "mirror") } label: {
+                        Label("Ampliar prévia", systemImage: "arrow.up.left.and.arrow.down.right")
+                            .labelStyle(iconOnly ? AnyRemoteLabelStyle.icons : AnyRemoteLabelStyle.full)
+                    }
+                    .buttonStyle(UtilityButtonStyle(kind: .tertiary))
+                    .accessibilityLabel("Ampliar prévia").help("Ampliar prévia")
+                    Button { screen.end() } label: {
+                        Label("Parar prévia", systemImage: "stop.circle")
+                            .labelStyle(iconOnly ? AnyRemoteLabelStyle.icons : AnyRemoteLabelStyle.full)
+                    }
+                    .buttonStyle(UtilityButtonStyle(kind: .tertiary))
+                    .accessibilityLabel("Parar prévia").help("Parar prévia")
+                } else if !screen.requesting {
+                    Button("Mostrar prévia") { model.requestMirror() }
+                        .buttonStyle(UtilityButtonStyle(kind: .tertiary))
+                        .disabled(!model.canMirror)
+                        .help("Autorize o espelhamento no Android para mostrar a prévia.")
+                }
+                remoteOptions
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var remoteOptions: some View {
+        let screen = model.screen
+        return Menu {
+            Button("Configurar Wi-Fi") { wirelessClipboardSetup = true }
+            Button("Controlar por USB") { screen.launchScrcpy(audioOnly: false) }
+                .disabled(screen.usbActive || screen.connecting)
+            Button("Ouvir por USB") { screen.launchScrcpy(audioOnly: true) }
+                .disabled(screen.usbActive || screen.connecting)
+        } label: { Image(systemName: "ellipsis.circle") }
+        .menuStyle(.borderlessButton).fixedSize()
+        .accessibilityLabel("Opções de conexão").help("Opções de conexão")
+    }
+
+    @ViewBuilder private var remoteFeedback: some View {
+        if let progress = model.files.progress.first(where: { $0.peer == model.selected?.id && $0.sending }) {
+            ProgressView(value: min(max(0, progress.fraction), 1)) {
+                Label("Enviando \(progress.name)", systemImage: "arrow.up.doc")
+                    .lineLimit(1)
+            }
+            .controlSize(.small).tint(palette.secondary).frame(maxWidth: 330)
+        } else if let feedback = model.screen.feedback ?? model.toast {
+            Text(feedback).font(.caption).foregroundStyle(palette.muted)
+                .lineLimit(2)
+        }
+        if let problem = model.problem ?? model.networkProblem {
+            Label(problem, systemImage: "exclamationmark.triangle")
+                .font(.caption).foregroundStyle(UtilityColor.warning(scheme)).lineLimit(2)
         }
     }
 
-    private func infoRow(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(palette.muted)
-            Spacer()
-            Text(value).lineLimit(1)
-        }
+    private enum UtilitySettingsCategory: String, CaseIterable {
+        case appearance = "Aparência"
+        case animations = "Animações"
+        case battery = "Notificações e bateria"
+        case privacy = "Permissões e privacidade"
+        case scan = "Digitalização"
+        case shortcuts = "Atalhos"
     }
 
     private var settings: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            card("Aparência", icon: "circle.lefthalf.filled") {
+        VStack(alignment: .leading, spacing: 22) {
+            UtilityHeading(title: "Configurações", detail: "Preferências deste Mac.")
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 25) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(UtilitySettingsCategory.allCases, id: \.self) { category in
+                            Button { settingsCategory = category } label: {
+                                Text(category.rawValue)
+                                    .font(.callout.weight(settingsCategory == category ? .semibold : .regular))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                    .background(settingsCategory == category ? palette.ink.opacity(0.09) : .clear,
+                                                in: RoundedRectangle(cornerRadius: 6))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(settingsCategory == category ? .isSelected : [])
+                        }
+                    }
+                    .padding(.trailing, 12)
+                    .frame(width: 174)
+                    .overlay(alignment: .trailing) {
+                        Rectangle().fill(palette.line).frame(width: 1)
+                    }
+                    settingsContent.frame(minWidth: 390, maxWidth: 650, alignment: .leading)
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    Picker("Categoria", selection: $settingsCategory) {
+                        ForEach(UtilitySettingsCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    settingsContent
+                }
+            }
+        }
+        .toggleStyle(UtilityToggleStyle())
+        .tint(palette.ink)
+    }
+
+    private var settingsContent: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text(settingsCategory.rawValue).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            switch settingsCategory {
+            case .appearance:
+                empty("Escolha o tema das janelas do masterSync.")
                 HStack(spacing: 8) {
                     appearanceOption("Automático", value: "system")
                     appearanceOption("Claro", value: "light")
@@ -1409,34 +1651,36 @@ struct Dashboard: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Tema")
-            }
-            card("Alertas de bateria", icon: "battery.75percent") {
+            case .animations:
+                empty("Ajuste a intensidade de movimento da escultura.")
+                Picker("Animações da escultura", selection: $sculptureAnimation) {
+                    ForEach(SculptureAnimation.allCases, id: \.self) { mode in Text(mode.label).tag(mode) }
+                }
+                .pickerStyle(.menu)
+            case .battery:
                 Toggle("Avisar sobre a bateria do Android", isOn: $model.batteryAlertsEnabled)
                 if model.batteryAlertsEnabled {
                     Stepper("Bateria baixa · \(model.lowBatteryLimit)%", value: $model.lowBatteryLimit, in: 5...40, step: 5)
                     Stepper("Limite de carga · \(model.chargedBatteryLimit)%", value: $model.chargedBatteryLimit, in: 50...100, step: 5)
                     Button("Autorizar notificações no Mac") { model.notifications.askPermission() }
-                        .buttonStyle(NexusPillStyle(compact: true))
+                        .buttonStyle(UtilityButtonStyle())
                     if let status = model.notifications.authorization { empty(status) }
                 }
-            }
-            card("Permissões", icon: "hand.raised") {
+            case .privacy:
                 Toggle("Acessar fotos e vídeos do Android", isOn: $model.galleryEnabled)
                 Toggle("Enviar e receber arquivos", isOn: $model.filesEnabled)
-                Button("Gerenciar dispositivos") { model.section = .devices }
-                Button("Rever introdução") { onboardingStep = .welcome; connectionGuide = true }
-            }
-            card("Digitalizar e colar", icon: "document.viewfinder") {
+                Button("Gerenciar dispositivos") { model.section = .devices }.buttonStyle(UtilityButtonStyle())
+                Button("Rever introdução") { onboardingStep = .welcome; connectionGuide = true }.buttonStyle(UtilityButtonStyle())
+            case .scan:
                 Toggle("Ativar atalho \(model.scanShortcut.label)", isOn: $model.scanPasteEnabled)
                 Text("A primeira página vai para a área de transferência. Permita Acessibilidade para colar no campo original.")
                     .foregroundStyle(palette.muted)
                 Button("Autorizar colagem automática") {
                     _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
                 }
-                .buttonStyle(NexusPillStyle(compact: true))
+                .buttonStyle(UtilityButtonStyle())
                 if let feedback = model.scanPasteFeedback { empty(feedback) }
-            }
-            card("Atalhos", icon: "keyboard") {
+            case .shortcuts:
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Digitalizar e colar")
@@ -1445,7 +1689,7 @@ struct Dashboard: View {
                     Spacer()
                     ShortcutRecorder(combo: model.scanShortcut) { model.setScanShortcut($0) }
                     Button("Padrão") { model.setScanShortcut(.scanDefault) }
-                        .buttonStyle(NexusPillStyle(compact: true))
+                        .buttonStyle(UtilityButtonStyle())
                         .disabled(model.scanShortcut == .scanDefault)
                 }
                 if let feedback = model.scanPasteFeedback { empty(feedback) }
@@ -1463,12 +1707,25 @@ struct Dashboard: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func appearanceOption(_ label: String, value: String) -> some View {
-        Button(label) { model.theme = value }
-            .buttonStyle(NexusPillStyle(selected: model.theme == value, compact: true))
-            .accessibilityAddTraits(model.theme == value ? .isSelected : [])
+        Button { model.theme = value } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 0) {
+                    Rectangle().fill(value == "dark" ? Color.black : .white)
+                    Rectangle().fill(value == "light" ? Color.white : .black)
+                }
+                .frame(width: 65, height: 32)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(palette.track) }
+                .accessibilityHidden(true)
+                Text(label)
+            }
+        }
+        .buttonStyle(UtilityButtonStyle(kind: model.theme == value ? .primary : .secondary))
+        .accessibilityAddTraits(model.theme == value ? .isSelected : [])
     }
 
     private func openWirelessControlGuide() {
@@ -1494,7 +1751,6 @@ struct Dashboard: View {
     private func finishConnectStep() {
         guard onboardingStep != nil else {
             closeConnectionGuide()
-            model.section = .overview
             return
         }
         if testingGuideControl { model.screen.end() }
@@ -1510,16 +1766,52 @@ struct Dashboard: View {
     }
 
     private var connectionOnboarding: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let connected = guidePeer.map { model.online.contains($0) } == true
+        let verified = model.adbClipboard.wirelessVerified && model.wirelessControlDevice(for: guidePeer) != nil
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Label(connected ? "Conexão do Android" : "Conectar Android", systemImage: "iphone")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(action: closeConnectionGuide) {
+                    Image(systemName: "xmark").frame(width: 28, height: 28)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Fechar guia de conexão")
+                .keyboardShortcut(.cancelAction)
+            }
+            .padding(20)
+            Divider()
+            ScrollView { connectionGuideSteps }
+            Divider()
+            // Keep the exit action reachable even when a test adds a live preview.
+            Button(connected && verified ? (onboardingStep == nil ? "Concluir" : "Continuar") : (onboardingStep == nil ? "Fechar" : "Fazer depois")) {
+                finishConnectStep()
+            }
+            .buttonStyle(UtilityButtonStyle(kind: connected && verified ? .primary : .secondary))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(16)
+        }
+        .frame(width: connectionPanelWidth)
+        .background(palette.canvas)
+        .confirmationDialog("Iniciar conexão temporária?", isPresented: $confirmTemporaryConnection) {
+            Button("Iniciar sessão temporária") { model.startTemporaryNetwork() }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Leia um novo QR no Android. Esta autorização vale até você fechar o MasterSync.")
+        }
+    }
+
+    private var connectionGuideSteps: some View {
+        VStack(alignment: .leading, spacing: 16) {
             if onboardingStep != nil { OnboardingHeader(step: .connect) }
-            Label("Conectar Android", systemImage: "iphone")
-                .font(.title2.weight(.semibold))
             // Read the real pairing state so the guide can resume or retry without a parallel protocol.
             if let peer = guidePeer {
                 if model.online.contains(peer) {
-                    Label("Android conectado", systemImage: "checkmark.circle.fill")
+                    Label("\(model.peers.first(where: { $0.id == peer })?.name ?? "Android") conectado pela rede local", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(palette.connected)
-                    ScrollView { wirelessOnboarding }.frame(maxHeight: 620)
+                    wirelessOnboarding
                 } else {
                     ProgressView("Aguardando o Android…").controlSize(.small)
                     Button("Gerar outro QR") { guidePeer = nil; model.pair() }
@@ -1576,19 +1868,9 @@ struct Dashboard: View {
                 Label("Sessão temporária · será preciso parear novamente após fechar o app.", systemImage: "clock")
                     .font(.caption).foregroundStyle(palette.muted)
             }
-            if guidePeer.map({ model.online.contains($0) }) != true {
-                Button(onboardingStep != nil ? "Pular esta etapa" : "Fechar") { finishConnectStep() }
-                    .keyboardShortcut(.cancelAction)
-            }
         }
-        .padding(26)
-        .frame(width: 425)
-        .confirmationDialog("Iniciar conexão temporária?", isPresented: $confirmTemporaryConnection) {
-            Button("Iniciar sessão temporária") { model.startTemporaryNetwork() }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Leia um novo QR no Android. Esta autorização vale até você fechar o MasterSync.")
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
     }
 
     private var wirelessOnboarding: some View {
@@ -1598,7 +1880,6 @@ struct Dashboard: View {
         let device = model.wirelessControlDevice(for: guidePeer)
         let verified = adb.wirelessVerified && device != nil
         return VStack(alignment: .leading, spacing: 12) {
-            Label("Rede local conectada", systemImage: "checkmark.circle").foregroundStyle(palette.connected)
             if !toolsAvailable || installingWiFiTools {
                 Text("Ferramentas para controle e áudio").font(.headline)
                 Text("O MasterSync usa o ADB para controlar o Android e o scrcpy para reproduzir o áudio no Mac.")
@@ -1616,9 +1897,11 @@ struct Dashboard: View {
             }
             if let wifiToolsMessage { Text(wifiToolsMessage).foregroundStyle(palette.muted) }
             if verified, let device {
-                Label("ADB por Wi-Fi verificado para \(model.selected?.name ?? "o Android")",
-                      systemImage: "checkmark.circle.fill")
+                Label("Depuração sem fio verificada", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(palette.connected)
+                Text("Testes opcionais").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Teste o controle da tela e a saída de som no Mac. Você já pode concluir e testar esses recursos depois.")
+                    .foregroundStyle(palette.muted)
                 if !model.canMirror {
                     Text("Ative o espelhamento nas Configurações do MasterSync no Android para testar o controle.")
                         .foregroundStyle(palette.muted)
@@ -1681,11 +1964,6 @@ struct Dashboard: View {
                 Label(guideAudioConfirmed ? "Áudio confirmado" : "Áudio ainda não confirmado",
                       systemImage: guideAudioConfirmed ? "checkmark.circle.fill" : "circle")
             }
-            Button(verified ? (guideControlConfirmed && guideAudioConfirmed ? "Finalizar" : "Finalizar sem confirmar os dois testes") : "Agora não") {
-                finishConnectStep()
-            }
-            .buttonStyle(NexusPillStyle(prominent: verified && guideControlConfirmed && guideAudioConfirmed))
-            .disabled(adb.checkingWireless || installingWiFiTools || screen.connecting)
         }
     }
 
@@ -1761,35 +2039,93 @@ struct Dashboard: View {
 
     /// Installs or updates the complete Android app over ADB: Play Protect blocks it when installed from a browser.
     private var androidAppCard: some View {
-        card("App do celular", icon: "arrow.down.app") {
+        VStack(alignment: .leading, spacing: 9) {
             Text("O app completo (notificações, SMS, códigos e player) é bloqueado pelo Google quando instalado pelo navegador. Conecte o celular pelo cabo USB, com a depuração USB ligada, e instale ou atualize por aqui.")
                 .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+            Button("Instalar ou atualizar o app completo") { model.installCompleteAndroidApp() }
+                .buttonStyle(UtilityButtonStyle(kind: .primary))
+                .disabled(model.androidInstall.isBusy)
+        }
+    }
+
+    /// The download and install of the complete Android app, then the hand-off to pairing it with the Mac by QR.
+    private var androidInstallModal: some View {
+        VStack(alignment: .leading, spacing: 16) {
             switch model.androidInstall {
             case .idle:
-                Button("Instalar ou atualizar o app completo") { model.installCompleteAndroidApp() }
-                    .buttonStyle(NexusPillStyle(prominent: true))
+                EmptyView()
+            case .downloading(let percent):
+                Label("Baixando a versão completa", systemImage: "arrow.down.circle")
+                    .font(.title2.weight(.semibold))
+                Text("O Mac está baixando o MasterSync completo para instalar no Android. Mantenha o celular conectado.")
+                    .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+                if let percent {
+                    ProgressView(value: Double(percent), total: 100)
+                    Text("\(percent)%").font(.title3.weight(.semibold)).monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityLabel("\(percent) por cento baixado")
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                    Text("Preparando o download…").foregroundStyle(palette.muted)
+                }
             case .working(let text):
+                Label("App completo do Android", systemImage: "iphone.gen3")
+                    .font(.title2.weight(.semibold))
                 ProgressView(text).controlSize(.small)
             case .needsReplace:
+                Label("Substituir o app do celular?", systemImage: "exclamationmark.triangle")
+                    .font(.title2.weight(.semibold))
                 Text("O app que está no celular foi assinado com outra chave. Para instalar este, o app atual precisa ser removido, e isso apaga os dados dele no celular (você pareia de novo com o Mac).")
-                    .foregroundStyle(palette.accent).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(UtilityColor.warning(scheme)).fixedSize(horizontal: false, vertical: true)
                 HStack {
+                    Button("Agora não") { model.dismissAndroidInstall() }.buttonStyle(UtilityButtonStyle())
+                    Spacer()
                     Button("Substituir o app do celular", role: .destructive) { model.installCompleteAndroidApp(replacing: true) }
-                        .buttonStyle(NexusPillStyle(prominent: true))
-                    Button("Agora não") { model.dismissAndroidInstall() }.buttonStyle(NexusPillStyle(compact: true))
+                        .buttonStyle(UtilityButtonStyle(kind: .destructive))
                 }
             case .done(let directInstalled):
-                Label("App completo instalado no celular.", systemImage: "checkmark.circle.fill").foregroundStyle(palette.connected)
+                Label("App completo instalado no Android", systemImage: "checkmark.circle.fill")
+                    .font(.title2.weight(.semibold)).foregroundStyle(palette.connected)
                 if directInstalled {
-                    Text("O app Direto também está no celular. Os dois funcionam, mas você só precisa de um.")
+                    Text("O app antigo (Direto) ainda está no celular e não é mais necessário. Exclua para ficar só com o completo. Em seguida o app completo abre no celular para conectar com o Mac pelo QR.")
                         .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
-                    Button("Remover o app Direto") { model.removeDirectAndroidApp() }.buttonStyle(NexusPillStyle(compact: true))
+                } else {
+                    Text("Agora o app completo abre no celular para conectar com o Mac pelo QR.")
+                        .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
-                Button("Instalar de novo") { model.installCompleteAndroidApp() }.buttonStyle(NexusPillStyle(compact: true))
+                HStack {
+                    Button("Fechar") { model.dismissAndroidInstall() }.buttonStyle(UtilityButtonStyle())
+                    Spacer()
+                    if directInstalled {
+                        Button("Manter os dois") { connectCompleteApp(removingDirect: false) }.buttonStyle(UtilityButtonStyle())
+                        Button("Excluir o app antigo", role: .destructive) { connectCompleteApp(removingDirect: true) }
+                            .buttonStyle(UtilityButtonStyle(kind: .destructive))
+                    } else {
+                        Button("Conectar pelo QR") { connectCompleteApp(removingDirect: false) }
+                            .buttonStyle(UtilityButtonStyle(kind: .primary))
+                    }
+                }
             case .failed(let text):
-                Label(text, systemImage: "exclamationmark.circle").foregroundStyle(palette.accent)
-                Button("Tentar de novo") { model.installCompleteAndroidApp() }.buttonStyle(NexusPillStyle(compact: true))
+                Label("Não deu para instalar", systemImage: "exclamationmark.circle")
+                    .font(.title2.weight(.semibold)).foregroundStyle(UtilityColor.error(scheme))
+                Text(text).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Fechar") { model.dismissAndroidInstall() }.buttonStyle(UtilityButtonStyle())
+                    Spacer()
+                    Button("Tentar de novo") { model.installCompleteAndroidApp() }.buttonStyle(UtilityButtonStyle(kind: .primary))
+                }
             }
+        }
+        .padding(28).frame(width: 440)
+    }
+
+    /// Opens the complete app on the phone in its QR reader and, in the connection guide, the Mac's pairing QR.
+    private func connectCompleteApp(removingDirect: Bool) {
+        model.connectCompleteAndroidApp(removingDirect: removingDirect) {
+            guidePeer = nil
+            onboardingStep = nil
+            connectionGuide = true
+            if model.serviceReady { model.pair() }
         }
     }
 

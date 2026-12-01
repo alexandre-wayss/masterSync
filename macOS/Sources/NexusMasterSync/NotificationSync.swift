@@ -63,6 +63,7 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
     /// Which banner an Android notification gets; `.custom` calls `showCustomBanner` instead of the macOS notification center.
     var style: NoticeStyle = .system
     var showCustomBanner: ((Notice) -> Void)?
+    var didReceiveNotice: ((String) -> Void)?
     var blocked: Set<String> = []
     /// Apps whose notices arrive without their text (the app is still shown).
     var hiddenApps: Set<String> = []
@@ -185,6 +186,7 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         notices.removeAll { $0.id == id }
         notices.append(entry)
         notices.sort(by: newestFirst)
+        if change, message.quietUpdate != true, message.silent != true, !quiet { didReceiveNotice?(peer) }
         // What is silent on the phone stays silent here: it is listed, never announced.
         guard !quiet, change, message.silent != true else { return }
         if style == .custom {
@@ -215,7 +217,10 @@ final class NotificationSync: NSObject, ObservableObject, UNUserNotificationCent
         // Hidden on purpose: its codes stay hidden too.
         guard !Self.contentHiddenByChoice(group: entry.group, conversation: entry.conversation,
                                           apps: hiddenApps, conversations: hiddenConversations) else { return }
-        let sent = message.code.flatMap { OtpCode.isValid($0) ? $0 : nil }
+        // Older Android builds sent guesses from a broader rule. Recheck their visible text locally.
+        let sent = message.codeDetectionRevision == 2
+            ? message.code.flatMap { OtpCode.isValid($0) ? $0 : nil }
+            : nil
         let text = [message.name, message.text].compactMap { $0 }.joined(separator: " ")
         guard message.type == "notice", let code = sent ?? OtpCode.find(in: text), OtpCode.isFresh(entry.date),
               codeTracker.shouldHandle(id: entry.id, code: code) else { return }

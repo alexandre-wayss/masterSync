@@ -1,7 +1,7 @@
 package com.nexus.mastersync.ui
 
 enum class Tab(val label: String) {
-    Home("Início"), Conversation("Conversa"), Connection("Conexão");
+    Home("Início"), Resources("Recursos"), Conversation("Conversa"), Connection("Dispositivos");
 
     companion object {
         /** Restores a saved tab, mapping names from the previous navigation so an app update never fails to restore. */

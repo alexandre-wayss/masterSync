@@ -42,21 +42,23 @@ final class FileTransfers: ObservableObject {
     @Published private(set) var progress: [Progress] = []
     @Published private(set) var received: [ReceivedFile] = []
     @Published private(set) var sent: [ReceivedFile] = []
-    private var sentHistoryURL: URL { storage.appendingPathComponent("sent-history.json") }
+    private let sentHistoryURL: URL
     @Published private(set) var feedback: String?
     var didReceive: ((ReceivedFile) -> Void)?
     var didFail: ((String, String, String) -> Void)?
+    var didComplete: ((String, FileOffer, Bool) -> Void)?
     private var outgoing: [String: Outgoing] = [:]
     private var incoming: [String: Incoming] = [:]
     private var preparing: [String: UUID] = [:]
     @Published private(set) var queued: [String: [URL]] = [:]
     private var verifies: Set<String> = []
     private var allowed: Set<String> = []
-    private let storage: URL
+    @Published private var storage: URL
     private let send: (String, Message) -> Void
 
-    init(storage: URL, send: @escaping (String, Message) -> Void) {
+    init(storage: URL, history: URL? = nil, send: @escaping (String, Message) -> Void) {
         self.storage = storage
+        self.sentHistoryURL = (history ?? storage).appendingPathComponent("sent-history.json")
         self.send = send
         refreshReceived()
         if let data = try? Data(contentsOf: sentHistoryURL),
@@ -175,9 +177,10 @@ final class FileTransfers: ObservableObject {
                 removeProgress(id, peer)
                 // Only the receiver's completion message confirms a successful send.
                 sent.insert(ReceivedFile(peerID: peer, offer: record.offer, url: record.file, date: .now), at: 0)
+                didComplete?(peer, record.offer, true)
                 feedback = "\(record.offer.name) enviado."
                 do {
-                    try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true,
+                    try FileManager.default.createDirectory(at: sentHistoryURL.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                             attributes: [.posixPermissions: 0o700])
                     try JSONEncoder().encode(sent).write(to: sentHistoryURL, options: .atomic)
                 } catch {
@@ -291,6 +294,7 @@ final class FileTransfers: ObservableObject {
                 removeProgress(offer.id, peer)
                 refreshReceived()
                 reportReceived(offer.id, peer: peer)
+                didComplete?(peer, offer, false)
                 feedback = "\(offer.name) recebido."
                 send(peer, reply("fileComplete", offer.id))
             } catch { fail(error, offer.id, peer) }
@@ -343,6 +347,12 @@ final class FileTransfers: ObservableObject {
 
     /// Where received files are kept on this Mac.
     var receivedDirectory: URL { storage }
+
+    /// Changes where new files are saved. Files already received stay where they were.
+    func setReceivedDirectory(_ url: URL) {
+        storage = url
+        refreshReceived()
+    }
 
     private func saveSentHistory() {
         try? JSONEncoder().encode(sent).write(to: sentHistoryURL, options: .atomic)

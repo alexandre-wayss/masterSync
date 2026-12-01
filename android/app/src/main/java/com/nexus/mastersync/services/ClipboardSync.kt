@@ -1,5 +1,7 @@
 package com.nexus.mastersync.services
 
+import com.nexus.mastersync.ui.sculpture.SculptureEvent
+import com.nexus.mastersync.ui.sculpture.SculptureSignals
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -157,7 +159,10 @@ class ClipboardSync(
         } else {
             val text = item.text?.toString()?.takeIf(::validText) ?: return
             images.cancelOutgoing()
-            if (send(peer.id, Wire.message("clipboard").put("text", text))) lastTimestamp = timestamp
+            if (send(peer.id, Wire.message("clipboard").put("text", text))) {
+                lastTimestamp = timestamp
+                SculptureSignals.emit(SculptureEvent.Clipboard)
+            }
         }
     }
 

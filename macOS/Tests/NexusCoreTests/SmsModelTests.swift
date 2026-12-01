@@ -4,6 +4,22 @@ import XCTest
 
 @MainActor
 final class SmsModelTests: XCTestCase {
+    func testOnlyNewIncomingSMSWithAnExplicitCodeTriggersCopy() {
+        let model = SmsModel()
+        var codes: [String] = []
+        model.didFindCode = { codes.append($0) }
+        let now = Int64(Date.now.timeIntervalSince1970 * 1000)
+        let valid = entry("code", body: "Seu código é 123456", date: now - 1000)
+        let entries = [
+            valid, valid,
+            entry("order", body: "Confirmação do pedido 987654", date: now - 1000),
+            entry("old", body: "Seu código é 987654", date: now - 200_000),
+            entry("outgoing", body: "Seu código é 999999", date: now - 1000, outgoing: true)
+        ]
+        model.receive(message("smsReceived") { $0.smsEntries = entries })
+        XCTAssertEqual(codes, ["123456"])
+    }
+
     private func thread(_ id: String, address: String = "+5511999990000", name: String? = nil, snippet: String = "oi", date: Int64 = 1000,
                         unread: Int = 0, count: Int = 1) -> SmsThread {
         SmsThread(id: id, address: address, name: name, snippet: snippet, date: date, unread: unread, count: count)
@@ -97,6 +113,16 @@ final class SmsModelTests: XCTestCase {
         XCTAssertEqual(model.threads.first?.snippet, "chegou")
         XCTAssertEqual(model.threads.first?.unread, 1)
         XCTAssertEqual(model.unreadTotal, 1)
+    }
+
+    func testOnlyNewIncomingTextsEmitAnArrival() {
+        let (model, _) = make()
+        var arrivals = 0
+        model.didReceiveSMS = { arrivals += 1 }
+        let update = message("smsReceived") { $0.smsEntries = [entry("in", date: 500), entry("out", date: 501, outgoing: true)] }
+        model.receive(update)
+        model.receive(update)
+        XCTAssertEqual(arrivals, 1)
     }
 
     func testAnIncomingTextInTheOpenThreadDoesNotCountAsUnread() throws {

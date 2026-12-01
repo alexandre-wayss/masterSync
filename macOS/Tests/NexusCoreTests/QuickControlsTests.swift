@@ -3,6 +3,21 @@ import NexusCore
 import XCTest
 
 final class QuickControlsTests: XCTestCase {
+    func testSculptureReactsOnlyToConfirmedTorchAndRingerChanges() {
+        var before = Message("deviceControlsState")
+        before.torch = false
+        before.torchAvailable = true
+        before.ringer = "normal"
+        var after = before
+        after.torch = true
+        XCTAssertNil(QuickControls.sculptureConfirmation(previous: nil, current: after))
+        XCTAssertNil(QuickControls.sculptureConfirmation(previous: before, current: before))
+        XCTAssertEqual(QuickControls.sculptureConfirmation(previous: before, current: after), .torchOn)
+        XCTAssertEqual(QuickControls.sculptureConfirmation(previous: after, current: before), .torchOff)
+        after = before
+        after.ringer = "silent"
+        XCTAssertEqual(QuickControls.sculptureConfirmation(previous: before, current: after), .quickControl)
+    }
     private func inputs(online: Bool = true) -> QuickControls.Inputs {
         QuickControls.Inputs(phoneName: "Pixel 9 Pro", online: online, dndAllowed: true, dndEnabled: false, canFind: true,
                              controlsAvailable: true, torch: false, torchAvailable: true, ringer: "normal", hasADB: true)

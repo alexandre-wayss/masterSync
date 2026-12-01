@@ -1,1 +1,4 @@
-<resources><color name="nexus_launcher_background">#161820</color></resources>
+<resources>
+    <color name="nexus_launcher_background">#000000</color>
+    <color name="nexus_canvas">#FFFFFF</color>
+</resources>

@@ -4,30 +4,22 @@ import SwiftUI
 
 enum MiniPlayerView: Equatable { case hidden, mini, full }
 
-/// When the floating player shows. It follows the phone's media session, can be expanded, and stays closed once the user
-/// closes it until a different track plays.
+/// The player follows the phone's media session and can be expanded or collapsed.
 struct MiniPlayerPresentation: Equatable {
     var expanded = false
-    private(set) var dismissedTrack: String?
 
-    static func trackKey(title: String?, artist: String?) -> String { (title ?? "") + "\u{1F}" + (artist ?? "") }
-
-    func view(hasMedia: Bool, track: String?) -> MiniPlayerView {
+    func view(hasMedia: Bool) -> MiniPlayerView {
         guard hasMedia else { return .hidden }
-        if let dismissedTrack, dismissedTrack == track { return .hidden }
         return expanded ? .full : .mini
     }
 
     mutating func toggleExpanded() { expanded.toggle() }
-
-    mutating func dismiss(track: String?) {
-        dismissedTrack = track
-        expanded = false
-    }
 }
 
-/// The floating player in the window's lower right corner: a one-line bar, or the full controls.
+/// The media bar at the bottom of the window, or the expanded controls.
 struct MiniPlayer: View {
+    static let compactWidth: CGFloat = 448
+
     let state: MediaPlayerState
     let art: NSImage?
     let phoneName: String
@@ -48,9 +40,9 @@ struct MiniPlayer: View {
     let onPick: (MediaQueueItem) -> Void
     let onOutput: (MediaOutput) -> Void
     let onToggleExpanded: () -> Void
-    let onClose: () -> Void
     /// The most height the player may take, so a low window never pushes its buttons off screen.
     var maxHeight: CGFloat = .infinity
+    var docked = false
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -63,16 +55,21 @@ struct MiniPlayer: View {
     private var palette: NexusPalette { NexusPalette(scheme: scheme) }
     private var playing: Bool { state.playing == true }
     private var outputIcon: String { output == .mac ? "laptopcomputer" : "iphone" }
+    private var cornerRadius: CGFloat { docked ? 12 : 22 }
 
     var body: some View {
         VStack(spacing: 0) {
             if expanded { full } else { mini }
         }
-        .frame(width: 360)
-        .background { background }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(palette.edge) }
-        .shadow(color: .black.opacity(0.35), radius: 24, y: 16)
+        .frame(width: docked ? Self.compactWidth : 360)
+        .background { if docked { palette.canvas } else { background } }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(docked ? palette.track : palette.edge)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(docked ? 0 : 0.35), radius: 24, y: 16)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Player de mídia do Android")
     }
@@ -93,59 +90,62 @@ struct MiniPlayer: View {
     private var mini: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Button(action: onToggleExpanded) {
-                    HStack(spacing: 10) {
-                        cover(size: 44, radius: 11)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(state.title ?? "Sem título").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                            HStack(spacing: 4) {
-                                Image(systemName: outputIcon).font(.system(size: 10)).foregroundStyle(palette.accent)
-                                Text(state.artist ?? "").font(.system(size: 11.5)).foregroundStyle(palette.muted).lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }.contentShape(Rectangle())
+                // Equal side widths keep the transport centered as the track title and progress change.
+                miniTrack.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 10) {
+                    if docked { iconButton("backward.end.fill", "Anterior", size: 32) { onCommand("previous") } }
+                    playButton(size: 36)
+                    iconButton("forward.end.fill", "Próxima", size: 32) { onCommand("next") }
                 }
-                .buttonStyle(.plain).accessibilityLabel("Expandir player")
-                playButton(size: 36)
-                iconButton("forward.end.fill", "Próxima", size: 32) { onCommand("next") }
-                iconButton("chevron.up", "Expandir player", size: 28, muted: true, action: onToggleExpanded)
+                HStack(spacing: 10) {
+                    if docked, state.durationMs != nil {
+                        progress
+                    }
+                    iconButton("chevron.up", "Expandir player", size: 28, muted: true, action: onToggleExpanded)
+                }
+                .frame(minWidth: 0, maxWidth: docked ? .infinity : nil, alignment: .trailing)
             }
             .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 12)
-            GeometryReader { bar in
+            if !docked { GeometryReader { bar in
                 ZStack(alignment: .leading) {
                     Rectangle().fill(palette.track)
                     TimelineView(.periodic(from: state.receivedAt, by: playing ? 1 : 60)) { context in
                         Rectangle().fill(palette.fill).frame(width: bar.size.width * state.fraction(at: context.date))
                     }
                 }
-            }.frame(height: 3)
+            }.frame(height: 3) }
         }
+    }
+
+    private var miniTrack: some View {
+        Button(action: onToggleExpanded) {
+            HStack(spacing: 10) {
+                cover(size: docked ? 32 : 44, radius: docked ? 4 : 11)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.title ?? "Sem título").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    HStack(spacing: 4) {
+                        Image(systemName: outputIcon).font(.system(size: 10)).foregroundStyle(palette.accent)
+                        Text(state.artist ?? "").font(.system(size: 11.5)).foregroundStyle(palette.muted).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel("Expandir player")
     }
 
     // MARK: Expanded
 
     private var full: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Recolher and Fechar stay put; only the rest scrolls when the window is short.
+            // The collapse control stays visible while the body scrolls in a short window.
             HStack(spacing: 8) {
                 Label { Text("\(phoneName)").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(palette.muted) } icon: {
                     Image(systemName: "music.note").font(.system(size: 10)).foregroundStyle(palette.accent)
                 }
                 Spacer()
-                if state.canLike {
-                    let liked = likedOverride ?? state.liked
-                    iconButton(liked ? "heart.fill" : "heart", liked ? "Remover dos favoritos" : "Favoritar", size: 28,
-                               tint: liked ? palette.accent : palette.muted) {
-                        likedOverride = !liked
-                        likeGeneration += 1
-                        let generation = likeGeneration
-                        onLike(!liked)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if likeGeneration == generation { likedOverride = nil } }
-                    }
-                }
                 iconButton("chevron.down", "Recolher player", size: 28, muted: true, action: onToggleExpanded)
-                iconButton("xmark", "Fechar player", size: 28, muted: true, action: onClose)
             }
             if estimatedBodyHeight <= bodyLimit {
                 fullBody
@@ -179,6 +179,17 @@ struct MiniPlayer: View {
                     equalizer
                 }
                 Spacer(minLength: 0)
+                if state.canLike {
+                    let liked = likedOverride ?? state.liked
+                    iconButton(liked ? "heart.fill" : "heart", liked ? "Remover dos favoritos" : "Favoritar", size: 28,
+                               tint: liked ? palette.accent : palette.muted) {
+                        likedOverride = !liked
+                        likeGeneration += 1
+                        let generation = likeGeneration
+                        onLike(!liked)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if likeGeneration == generation { likedOverride = nil } }
+                    }
+                }
             }
             progress
             transport
@@ -203,9 +214,9 @@ struct MiniPlayer: View {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if scrubGeneration == generation { scrubbing = nil } }
                             }
                         }
-                        .tint(palette.fill).accessibilityLabel("Posição da faixa")
+                        .tint(docked ? palette.ink : palette.fill).accessibilityLabel("Posição da faixa")
                     } else {
-                        ProgressView(value: now).tint(palette.fill)
+                        ProgressView(value: now).tint(docked ? palette.ink : palette.fill)
                     }
                     HStack {
                         Text(MediaPlayerState.clock(scrubbing.map { MediaPlayerState.seekTarget(fraction: $0, durationMs: duration) }

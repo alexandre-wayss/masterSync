@@ -1,9 +1,15 @@
 <resources>
-    <string name="nexus_keyboard">Teclado Nexus</string>
-    <string name="app_name">Nexus masterSync</string>
+    <string name="nexus_keyboard">Teclado masterSync</string>
+    <string name="app_name">masterSync</string>
     <style name="Theme.Nexus" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#0BC18D</item>
+        <item name="android:colorAccent">#111111</item>
+        <item name="android:windowBackground">@color/nexus_canvas</item>
+    </style>
+    <style name="Theme.Nexus.Scanner" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <style name="Theme.Nexus.Invisible" parent="android:style/Theme.Translucent.NoTitleBar"/>
 </resources>

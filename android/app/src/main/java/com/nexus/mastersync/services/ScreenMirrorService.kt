@@ -211,7 +211,7 @@ class ScreenMirrorService : Service() {
         val stop = PendingIntent.getService(this, 12, Intent(this, ScreenMirrorService::class.java).setAction("stop"),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(this, "screen").setSmallIcon(R.drawable.ic_nexus)
-            .setContentTitle("Nexus está compartilhando sua tela").setContentText("O Mac conectado pode ver a tela autorizada.")
+            .setContentTitle("masterSync está compartilhando sua tela").setContentText("O Mac conectado pode ver a tela autorizada.")
             .setOngoing(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Parar", stop).build()).build()
         startForeground(1003, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
