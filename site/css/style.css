@@ -241,9 +241,11 @@ html:not(.js-motion) .tl { display: none; }
 .seg button[aria-pressed="true"] { background: var(--btn-bg); color: var(--btn-ink); }
 .seg button:focus-visible { outline: 2px solid var(--sig-blue); outline-offset: 2px; }
 
-.status { margin-top: 12px; font: 400 13.5px/1.5 var(--f); color: var(--muted); min-height: 2em; }
-.status b { color: var(--ink); font: 500 12px var(--m); }
-.cap { margin-top: 16px; font: 400 12.5px var(--f); color: var(--faint); }
+.status {
+  /* Keep the live region available to screen readers without taking up space. */
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
 
 /* Hero — Sculptural Connection (Monumental 3D Chrome) */
 .hero {
@@ -263,12 +265,6 @@ html:not(.js-motion) .tl { display: none; }
   display: flex; align-items: center; justify-content: center; overflow: visible;
 }
 .hero-sculp { width: min(100%, 660px); height: clamp(420px, 58svh, 560px); margin-left: 0; }
-.hero-foot-strip {
-  grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between;
-  align-items: center; gap: 12px 24px; padding: 16px 0;
-  border-top: 1px solid var(--hair); font: 500 12.5px var(--m); color: var(--faint);
-}
-.hero-foot-strip span { display: inline-flex; align-items: center; gap: 8px; }
 .hero h1 { font: 600 clamp(44px, 5.4vw, 82px)/0.95 var(--d); letter-spacing: -0.04em; text-wrap: balance; }
 .hero h1 span { font-weight: 300; color: var(--muted); }
 .hero .lede { margin-top: 22px; max-width: 30em; font-size: 18px; line-height: 1.55; color: var(--muted); }
@@ -686,7 +682,6 @@ html.settling .tl, html.settling .pkt { opacity: 0 !important; }
   .hero .copy { padding: 12px 0 16px; }
   .hero .hero-visual { min-height: 360px; justify-content: center; }
   .hero-sculp { height: 360px; margin-left: 0; }
-  .hero-foot-strip { padding: 14px 0; }
   .showcase { grid-template-columns: minmax(0, 1fr); padding: 72px 36px 36px var(--pad); gap: 32px; }
   .st, .st.wide, .st.wide .lead, .st.flipped { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .st.flipped > div:nth-child(2), .st.flipped > .media { order: 0; }

@@ -118,15 +118,6 @@
   var macSculp = null;
   var bridgeSculp = null;
 
-  var heroCycleEl = $('#heroCycleStatus');
-  function updateCyclePhase(phase) {
-    if (!heroCycleEl) return;
-    if (phase === 'disconnected') heroCycleEl.innerHTML = '<i class="sig-dot" aria-hidden="true"></i>Este Mac ↔ Android · Buscando dispositivo na rede local…';
-    else if (phase === 'connecting') heroCycleEl.innerHTML = '<i class="sig-dot amber" aria-hidden="true"></i>Este Mac ↔ Android · Conferindo certificado QR…';
-    else if (phase === 'transferring') heroCycleEl.innerHTML = '<i class="sig-dot blue" aria-hidden="true"></i>Este Mac ↔ Android · Transferindo pela rede local';
-    else heroCycleEl.innerHTML = '<i class="sig-dot green" aria-hidden="true"></i>Este Mac ↔ Android · Conectado na rede local';
-  }
-
   function initSculptures() {
     var factory = window.createMasterSyncSculpture;
     if (!factory) return;
@@ -138,7 +129,6 @@
         morphStyle: PROPOSAL,
         reduced: reduced,
         autoCycle: true,
-        onPhaseChange: updateCyclePhase,
         scale: PROPOSAL === 'C' ? 0.52 : 0.56,
         cameraZ: 7.0
       });
