@@ -49,7 +49,7 @@
     none.hidden = !q || hits > 0;
     count.innerHTML = q
       ? '<b>' + hits + '</b> ' + (hits === 1 ? 'recurso encontrado.' : 'recursos encontrados.')
-      : '<b>' + total + '</b> recursos incluídos no masterSync.';
+      : '<b>' + total + '</b> recursos em 7 categorias.';
     return first;
   }
   input.addEventListener('input', apply);

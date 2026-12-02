@@ -173,7 +173,7 @@
       if (q) {
         msg = '<b>' + hits.length + '</b> ' + (hits.length === 1 ? 'recurso encontrado.' : 'recursos encontrados.');
       } else {
-        msg = '<b>' + total + '</b> recursos incluídos no masterSync.';
+        msg = '<b>' + total + '</b> recursos em 7 categorias.';
       }
       count.innerHTML = msg;
       rxLink(false);

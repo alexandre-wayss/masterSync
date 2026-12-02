@@ -53,8 +53,8 @@
       sub: 'Bora no futebol quinta?',
       phoneHtml: '<span class="pl-dot"></span><div class="pl-tx"><b>Notificação · WhatsApp</b><small>Rafa · Bora no futebol quinta?</small><span class="pl-thread" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>',
       row: '<b>Rafa</b>Bora no futebol quinta? Tô montando o time',
-      stStart: 'Notificação chegou no Android · enviando pela rede Wi‑Fi…',
-      stDone: 'Notificação: celular → Mac · responda ou dispense no Mac'
+      stStart: 'Notificação no celular · indo pelo Wi‑Fi…',
+      stDone: 'Notificação no Mac · responda ou dispense por lá'
     },
     sms: {
       av: 'SMS',
@@ -62,8 +62,8 @@
       sub: 'SMS recebido · 15:09',
       phoneHtml: '<span class="pl-dot"></span><div class="pl-tx"><b>SMS · Lucas Andrade</b><small>Te mando a versão nova até as 16h</small><span class="pl-thread" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>',
       row: '<b>Lucas Andrade</b>Fechado. Te mando a versão nova até as 16h',
-      stStart: 'SMS recebido no Android · encaminhando ao Mac em memória…',
-      stDone: 'SMS: celular → Mac · fica só na memória do Mac'
+      stStart: 'SMS no celular · indo para o Mac…',
+      stDone: 'SMS no Mac · fica só na memória, nunca no disco'
     },
     photo: {
       av: 'IMG',
@@ -72,8 +72,8 @@
       thumb: 'assets/shots/photo-sample.webp',
       phoneHtml: '<img class="pl-thumb" src="assets/shots/photo-sample.webp" alt=""><div class="pl-tx"><b>Enviando IMG_2104.jpg</b><small>Galeria → MacBook Pro</small><span class="pl-thread" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>',
       row: '<b>Câmera</b>IMG_2104.jpg · agora',
-      stStart: 'Foto tirada no Android · enviando para a galeria do Mac…',
-      stDone: 'Foto: celular → Mac · adicionada em Fotos recentes'
+      stStart: 'Foto nova no celular · indo para a galeria do Mac…',
+      stDone: 'Foto no Mac · já está em Fotos recentes'
     },
     file: {
       av: 'DOC',
@@ -81,8 +81,8 @@
       sub: '312 KB · 5 blocos',
       phoneHtml: '<span class="pl-dot"></span><div class="pl-tx"><b>Enviando Roteiro_viagem.docx</b><small>312 KB · 5 blocos de 64 KiB</small><span class="pl-thread" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div>',
       row: '<b>Roteiro_viagem.docx</b>312 KB · Download/MasterSync',
-      stStart: 'Arquivo dividido em blocos de 64 KiB no Android…',
-      stDone: 'Arquivo: 5 blocos conferidos por SHA‑256 no Mac'
+      stStart: 'Arquivo dividido em blocos de 64 KiB…',
+      stDone: 'Arquivo no Mac · 5 blocos conferidos por SHA‑256'
     }
   };
   var heroKey = 'notice';

@@ -14,7 +14,7 @@ Abra <http://localhost:4173>. Abrir o `index.html` direto pelo Finder também fu
 ## Estrutura
 
 - `index.html`: a página. Primeira dobra com o MacBook e o Android, as estações do dia (09:12 código, 11:40 foto, 15:09 SMS, 16:05 arquivo, 18:30 música), a planta da privacidade e os downloads.
-- `recursos.html`: o catálogo completo dos recursos, por categoria, com as duas edições do Android e todos os requisitos. A landing mostra a versão compacta (explorador) e leva a esta página.
+- `recursos.html`: o catálogo completo dos recursos, por categoria, com todos os requisitos. A landing mostra a versão compacta (explorador) e leva a esta página.
 - `css/style.css`: tokens dos temas escuro e claro (`:root` e `:root[data-theme="light"]`), layout e as animações de CSS ligadas à rolagem.
 - `js/fio.js`: o fio. Desenha o caminho em SVG pela página inteira, move o pacote conforme a rolagem (reversível, sem prender a página), faz o encaixe nos elementos reais, o recuo da câmera na planta, o pareamento final, a demonstração da primeira dobra e a troca de tema.
 - `js/recursos.js`: tema, filtro por edição e busca do catálogo (aceita `?q=` vindo da busca da landing).
@@ -30,8 +30,6 @@ Os botões apontam para `releases/latest/download/` do repositório `masterCoreh
 
 - `MasterSync-macOS.dmg`
 - `MasterSync-Android-Direto.apk`
-
-A edição Completa do Android é instalada pelo USB; a página leva ao guia no README.
 
 ## Publicar no Vercel
 
