@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 5 500 404">
+  <title>masterSync</title>
+  <defs>
+    <linearGradient id="chromeA" x1="0.12" y1="0.06" x2="0.88" y2="0.94">
+      <stop offset="0%" stop-color="#F7F7F8"/>
+      <stop offset="22%" stop-color="#8B8D91"/>
+      <stop offset="44%" stop-color="#1E2024"/>
+      <stop offset="68%" stop-color="#D4D6DA"/>
+      <stop offset="86%" stop-color="#4A4C52"/>
+      <stop offset="100%" stop-color="#ECEEEF"/>
+    </linearGradient>
+    <linearGradient id="chromeB" x1="0.88" y1="0.94" x2="0.12" y2="0.06">
+      <stop offset="0%" stop-color="#F7F7F8"/>
+      <stop offset="24%" stop-color="#76787D"/>
+      <stop offset="48%" stop-color="#1A1C20"/>
+      <stop offset="72%" stop-color="#DFE1E4"/>
+      <stop offset="90%" stop-color="#414348"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#8A8D93" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+  <path id="arco-mac" fill="url(#chromeA)" stroke="url(#rim)" stroke-width="2.5" stroke-linejoin="round" d="M 249 80 C 170 98 49 184 48 275 C 47 359 177 442 288 375 C 220 350 153 302 153 250 C 153 205 205 150 260 130 Z"/>
+  <path id="arco-android" fill="url(#chromeB)" stroke="url(#rim)" stroke-width="2.5" stroke-linejoin="round" transform="rotate(180 280 207)" d="M 249 80 C 170 98 49 184 48 275 C 47 359 177 442 288 375 C 220 350 153 302 153 250 C 153 205 205 150 260 130 Z"/>
+</svg>

@@ -1,213 +1,423 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR" data-theme="dark" data-proposal="A">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>masterSync — Seu Android, dentro do Mac</title>
-<meta name="description" content="Notificações, SMS, fotos, arquivos e controle do celular Android direto no Mac. Pela sua rede, sem nuvem.">
+<title>masterSync · Seu Android dentro do Mac, sem nuvem</title>
+<meta name="description" content="Notificações, SMS, códigos, fotos e arquivos do Android direto no Mac, pela sua rede Wi‑Fi. Sem conta, sem nuvem, sem servidor. Para macOS 14+ e Android 10+.">
+<link rel="canonical" href="https://mastersync-site.vercel.app/">
 <meta name="color-scheme" content="dark light">
-<link rel="icon" href="assets/logo.png">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="masterSync">
+<meta property="og:title" content="masterSync · Do bolso para a tela, sem passar por ninguém">
+<meta property="og:description" content="O Android e o Mac conversando direto pela sua rede Wi‑Fi. Sem conta, sem nuvem, sem servidor.">
+<meta property="og:url" content="https://mastersync-site.vercel.app/">
+<meta property="og:image" content="https://mastersync-site.vercel.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="O app masterSync no Mac, com as notificações do celular Android chegando pela rede local">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/funnel-display-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/funnel-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  // Aplica o tema salvo antes da primeira pintura, para não piscar.
-  try { var t = localStorage.getItem('mastersync-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = (p === 'light' || p === 'dark') ? p : localStorage.getItem('mastersync-theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
 </script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="ambient" aria-hidden="true"><i class="blob a"></i><i class="blob b"></i><i class="blob c"></i><i class="blob d"></i></div>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<i class="prog" aria-hidden="true"></i>
+<svg id="tb" class="tl" aria-hidden="true"></svg>
+<svg id="tf" class="tl" aria-hidden="true"></svg>
+<div class="pkt" id="pkt" aria-hidden="true"><span class="av"></span><span class="tx"><b></b> <small></small></span><em></em></div>
+<div class="fn-morph" id="fnMorph" aria-hidden="true"></div>
+<div class="fx" id="fx" aria-hidden="true"></div>
 
-<div class="page">
-  <!-- Barra de menus do macOS -->
-  <header class="menubar">
-    <a class="brand" href="#topo" aria-label="masterSync, início"><img src="assets/logo.png" alt="">masterSync</a>
-    <nav aria-label="Seções">
-      <a href="#experimente">Experimente</a>
-      <a href="#recursos">Recursos</a>
-      <a class="hide-sm" href="#privacidade">Privacidade</a>
-      <a href="#baixar">Baixar</a>
-    </nav>
-    <div class="spacer"></div>
-    <div class="status">
-      <button class="theme-btn" id="themeBtn" type="button" aria-label="Mudar tema" title="Mudar tema">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="themeIcon" d=""></path></svg>
-      </button>
-      <svg class="hide-sm" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Wi‑Fi conectado"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01"/></svg>
-      <span class="hide-sm num"><svg width="24" height="13" viewBox="0 0 26 13" fill="none" aria-hidden="true"><rect x=".75" y=".75" width="21.5" height="11.5" rx="3.2" stroke="currentColor" stroke-width="1.3" opacity=".6"/><rect x="2.5" y="2.5" width="15" height="8" rx="1.6" fill="currentColor"/><path d="M24 4.5v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></svg>82%</span>
-      <span class="num" id="clock">sex 27 nov 12:16</span>
+<header class="top">
+  <a class="brand" href="#conteudo">
+    <img class="brand-mark brand-mark-dark" src="assets/brand/logo-branca.svg" alt="" width="28" height="22">
+    <img class="brand-mark brand-mark-light" src="assets/brand/logo-preta.svg" alt="" width="28" height="22">
+    masterSync
+  </a>
+  <nav aria-label="Seções"><a href="#dispositivos">Demonstração</a><a href="#dia">O dia</a><a href="#privacidade">Privacidade</a><a href="#recursos">Recursos</a></nav>
+  <button class="tb" id="themeBtn" type="button" aria-label="Mudar para tema claro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="themeIcon" d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg></button>
+  <a class="btn f sm" href="#baixar">Baixar</a>
+</header>
+
+<main id="conteudo">
+<section class="hero" aria-labelledby="titulo">
+  <div class="copy">
+    <h1 id="titulo">Do bolso para a tela, <span>sem passar por ninguém.</span></h1>
+    <p class="lede">O masterSync traz o seu Android para dentro do Mac: notificações, SMS, fotos, arquivos, área de transferência e a própria tela do celular, tudo pela rede Wi‑Fi de casa. Sem conta, sem nuvem, sem servidor no meio.</p>
+    <div class="ctas">
+      <a class="btn f" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-macOS.dmg" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>Baixar para Mac</a>
+      <a class="btn g" href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Baixar para Android</a>
     </div>
-  </header>
+    <p class="req">macOS 14 ou mais novo · Android 10 ou mais novo · grátis</p>
+  </div>
+  <div class="hero-visual">
+    <div class="sculp-host hero-sculp" id="heroSculpture" role="img" aria-label="Escultura metálica tridimensional em Three.js do masterSync: duas peças cromadas representando Android e Mac"><canvas></canvas></div>
+  </div>
+  <div class="hero-foot-strip">
+    <span id="heroCycleStatus"><i class="sig-dot green" aria-hidden="true"></i>Este Mac ↔ Android · Conectado na rede local</span>
+    <span>TLS 1.3 · Bonjour · Certificado fixado por QR</span>
+  </div>
+</section>
 
-  <main>
-    <!-- Hero -->
-    <section class="hero" id="topo">
-      <h1>Seu Android,<br><em>dentro do Mac.</em></h1>
-      <p class="sub">Notificações, SMS, fotos e arquivos. Pela sua rede, sem nuvem.</p>
-      <div class="cta-row">
-        <a class="btn primary" href="#baixar">Baixar grátis</a>
-        <a class="btn ghost" href="#experimente">Experimentar
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></a>
+<section class="showcase" id="dispositivos" aria-labelledby="showcase-t">
+  <div class="demo-col">
+    <h2 id="showcase-t">O celular e o Mac <span>no mesmo instante.</span></h2>
+    <p class="intro">Veja na prática como notificações, SMS, fotos e arquivos chegam diretamente ao app do Mac pela rede local, sem passar por nenhum servidor.</p>
+    <div class="demo">
+      <span class="l" id="demoLabel">Envie do celular para o Mac:</span>
+      <div class="seg" role="group" aria-labelledby="demoLabel">
+        <button type="button" aria-pressed="true" data-k="notice"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Notificação</button>
+        <button type="button" aria-pressed="false" data-k="sms"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>Mensagem</button>
+        <button type="button" aria-pressed="false" data-k="photo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Foto</button>
+        <button type="button" aria-pressed="false" data-k="file"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></svg>Arquivo</button>
       </div>
-
-      <div class="scene" role="img" aria-label="Um Mac com a janela do masterSync aberta e um celular Android ao lado; notificações saem do celular e chegam ao Mac">
-        <svg class="arc" aria-hidden="true" viewBox="0 0 1600 1000" preserveAspectRatio="none"><path d="M1150 330 C 1000 120, 820 140, 640 300" fill="none" stroke="#5ed8a9" stroke-width="3" stroke-dasharray="6 14" stroke-linecap="round" opacity=".7" style="animation: dash 3s linear infinite"/></svg>
-
-        <div class="macwin">
-          <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>masterSync</span></div>
-          <img id="heroShot" src="assets/visao-geral-escuro.png" alt="">
-        </div>
-
-        <div class="phone">
-          <div class="body"><div class="screen">
-            <i class="cam"></i>
-            <div class="status num"><span>12:16</span><span>●●</span></div>
-            <div class="clock num"><b>12:16</b><small>sexta, 27 de novembro</small></div>
-            <div class="card"><img src="assets/logo.png" alt=""><div><strong>masterSync</strong><small><i></i>Conectado ao MacBook</small></div></div>
-            <div class="msg"><span class="av">R</span><div style="min-width:0"><strong>Rafa</strong><small>Bora no futebol quinta?</small></div></div>
-            <div class="grow"></div>
-            <div class="apps"><i style="background:#1e8c4e"></i><i style="background:#2c7bc4"></i><i style="background:#c4271f"></i><i style="background:#7a3fc4"></i></div>
-            <span class="bar"></span>
-          </div></div>
-        </div>
-
-        <div class="flyer" aria-hidden="true" style="animation-delay:.8s"><div class="pill"><span class="dot" style="background:#1e8c4e">W</span>Rafa: Bora no futebol?</div></div>
-        <div class="flyer" aria-hidden="true" style="animation-delay:2.8s"><div class="pill"><span class="dot" style="background:var(--fill);color:var(--accent-ink)"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="mono" style="letter-spacing:.08em">482 913</span></div></div>
-        <div class="flyer" aria-hidden="true" style="animation-delay:4.8s"><div class="pill"><span class="dot" style="background:linear-gradient(160deg,#8e3b3b,#e07a6a);border-radius:.5cqw"></span><span class="mono">IMG_2104.jpg</span></div></div>
-
-        <div class="dock" aria-hidden="true">
-          <i style="background:linear-gradient(160deg,#6ba4ff,#3461ac)"></i>
-          <i style="background:linear-gradient(160deg,#f3f4f6,#a3a5a9)"></i>
-          <i style="background:linear-gradient(160deg,#f0904a,#c4271f)"></i>
-          <span class="self"><img src="assets/logo.png" alt=""></span>
-          <i style="background:linear-gradient(160deg,#5ed8a9,#0e7a5a)"></i>
-          <i style="background:linear-gradient(160deg,#a78bfa,#5b3fc4)"></i>
-          <hr>
-          <i class="glass" style="box-sizing:border-box"></i>
-        </div>
-      </div>
-    </section>
-
-    <!-- Simulador -->
-    <section id="experimente">
-      <div class="reveal" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px">
-        <h2 class="section-title">Experimente.</h2>
-        <p class="section-sub">Clique em tudo. É o app, simulado.</p>
-      </div>
-      <div class="reveal"><div class="sim" id="sim" aria-label="Simulação do app masterSync para Mac"></div></div>
-    </section>
-
-    <!-- Blocos -->
-    <section id="recursos">
-      <h2 class="section-title reveal">Tudo o que importa.<br><span>Nada que atrapalhe.</span></h2>
-      <div class="bento">
-
-        <div class="tile glass reveal span2">
-          <div class="art" aria-hidden="true" style="padding:28px 28px 0;display:flex;flex-direction:column;gap:8px;align-items:center">
-            <div class="mini-notif"><span class="ic">W</span><span class="t"><strong style="font-size:14px">Rafa</strong><small>Bora no futebol quinta?</small></span><small style="font-size:12px;color:var(--faint)">agora</small></div>
-            <div class="ghost-notif" style="width:94%;max-width:396px;opacity:.75"><i style="width:32px;height:32px;background:#7a3fc4"></i><b></b></div>
-            <div class="ghost-notif" style="width:88%;max-width:372px;opacity:.45;padding:9px 14px"><i style="width:28px;height:28px;background:#b35a0a"></i><b></b></div>
-          </div>
-          <div class="tcap"><h3>Notificações</h3><p>Dispensou no Mac, some no celular.</p></div>
-        </div>
-
-        <div class="tile glass reveal">
-          <div class="art" aria-hidden="true" style="padding:28px 24px 0;display:flex;flex-direction:column;gap:8px;justify-content:flex-end">
-            <span class="bubble in">Chegou?</span><span class="bubble out">Tô aqui embaixo</span><span class="typing"><i></i><i></i><i></i></span>
-          </div>
-          <div class="tcap"><h3>SMS</h3><p>Responda pelo teclado.</p></div>
-        </div>
-
-        <div class="tile glass reveal">
-          <div class="art" aria-hidden="true">
-            <div class="thumbs"><i style="background:linear-gradient(160deg,#8e3b3b,#e07a6a)"></i><i style="background:linear-gradient(160deg,#5e6b1f,#b9d16a)"></i><i style="background:linear-gradient(160deg,#1d5c4e,#6fd6b4)"></i><i style="background:linear-gradient(160deg,#2e2f7a,#7c82e6)"></i><i style="background:linear-gradient(160deg,#6a2350,#e07ab5)"></i><i style="background:linear-gradient(160deg,#7a4a1a,#f0b36a)"></i></div>
-            <span class="shine"></span>
-          </div>
-          <div class="tcap"><h3>Fotos</h3><p>A galeria, atualizada sozinha.</p></div>
-        </div>
-
-        <div class="tile glass reveal">
-          <div class="art" aria-hidden="true"><div class="transfer">
-            <div class="row">
-              <span class="dev"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></span>
-              <span class="lane"><span class="file"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></svg></span></span>
-              <span class="dev"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></span>
+      <p class="status" id="status" aria-live="polite"><span class="sig-dot green" aria-hidden="true"></span>Notificação: celular → Mac · responda ou dispense no Mac · <b>TLS 1.3</b></p>
+      <p class="cap">Capturas reais do app com dados de exemplo · tela do Android ilustrativa.</p>
+    </div>
+  </div>
+  <div class="scene" id="scene">
+    <div class="devices">
+      <div class="mbp">
+        <div class="lid"><div class="scr"><div class="shot rv" id="heroShot">
+          <img id="macImg" src="assets/shots/visao-geral-escuro.webp" data-shot="visao-geral-{t}" width="1100" height="775" alt="O app masterSync no Mac mostrando a visão geral: controles rápidos, notificações do celular e fotos recentes (dados de exemplo)" fetchpriority="high">
+          <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+          <div class="mac-live" id="macLiveOverlay" aria-hidden="true">
+            <div class="ml-card" data-card="notice">
+              <div class="ml-hd"><span class="ml-ic">W</span><div><b>Rafa · WhatsApp</b><small>Notificação do Android · agora</small></div><span class="ml-badge green">TLS 1.3</span></div>
+              <p class="ml-body">Bora no futebol quinta? Tô montando o time</p>
+              <div class="ml-actions"><span class="ml-reply">Responder: Fechado, tô dentro!</span><span class="ml-pill">Dispensar</span></div>
             </div>
-            <div><div class="meta"><span>Roteiro.pdf</span><span>4,2 MB</span></div><span class="bar" style="margin-top:6px"><i></i></span></div>
-          </div></div>
-          <div class="tcap"><h3>Arquivos</h3><p>Arraste e solte.</p></div>
-        </div>
-
-        <div class="tile glass reveal">
-          <div class="art" aria-hidden="true"><div class="otp-art">
-            <span class="otp-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="var(--track)" stroke-width="4"/><circle class="v" cx="28" cy="28" r="24" fill="none" stroke="#0bc18d" stroke-width="4" stroke-linecap="round"/></svg>
-              <svg class="lock" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-            <span style="display:flex;flex-direction:column;gap:4px"><span class="otp-code num">482 913</span><span class="chip-ok" style="align-self:flex-start">Copiado</span></span>
-          </div></div>
-          <div class="tcap"><h3>Códigos 2FA</h3><p>Copiados sozinhos. Somem em 2 min.</p></div>
-        </div>
-
-        <div class="tile glass reveal">
-          <div class="art" aria-hidden="true"><div class="ctl-art"><div class="mini-phone">
-            <div class="grid"><i style="background:#1e8c4e"></i><i style="background:#2c7bc4"></i><i style="background:#c4271f"></i><i style="background:#7a3fc4"></i><i style="background:#b8457a"></i><i style="background:#1f86a8"></i><i style="background:#b35a0a"></i><i style="background:#14783f"></i><i style="background:#2477b8"></i></div>
-            <svg class="cur" width="22" height="22" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z" fill="#fff" stroke="#14161b" stroke-width="1.5" stroke-linejoin="round"/></svg>
-          </div></div></div>
-          <div class="tcap"><h3>Controle</h3><p>O Android com mouse e teclado.</p></div>
-        </div>
-
-        <div class="tile glass reveal span2">
-          <div class="art" aria-hidden="true"><div class="player-art"><div class="player">
-            <span class="cover"></span>
-            <span class="info">
-              <span class="top"><strong style="font-size:15px">Mix da semana</strong><span class="eq"><i></i><i></i><i></i><i></i></span></span>
-              <span class="bar"><i></i></span>
-              <span class="seg"><span class="on">No Mac</span><span>No celular</span></span>
-            </span>
-          </div></div></div>
-          <div class="tcap"><h3>Player</h3><p>Escolha onde o som sai.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Privacidade -->
-    <section id="privacidade">
-      <h2 class="section-title reveal">Tudo local.<br><span>Nada na nuvem.</span></h2>
-      <div class="link-art reveal" aria-hidden="true">
-        <span class="node glass"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></span>
-        <span class="mid">
-          <svg viewBox="0 0 400 8" preserveAspectRatio="none"><path d="M0 4H400" stroke="#0bc18d" stroke-width="3" stroke-dasharray="4 12" stroke-linecap="round" fill="none"/></svg>
-          <span class="badge"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg>Wi‑Fi · criptografado</span>
-        </span>
-        <span class="node glass"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></span>
-      </div>
-      <div class="pills reveal"><span>Sem conta</span><span>Pareamento por QR</span><span>Certificado fixado</span><span>Cada recurso opcional</span></div>
-    </section>
-
-    <!-- Download -->
-    <section id="baixar">
-      <h2 class="section-title reveal">Um app de cada lado.</h2>
-      <div class="dl-grid">
-        <div class="dl-card glass reveal">
-          <span class="ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></span>
-          <div><h3>Mac</h3><p>macOS 14 ou mais novo</p></div>
-          <a class="btn primary" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-macOS.dmg" data-download="mac" rel="noopener">Baixar para Mac</a>
-        </div>
-        <div class="dl-card glass reveal">
-          <span class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></span>
-          <div><h3>Android</h3><p>Android 10 ou mais novo</p></div>
-          <a class="btn ghost" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-Android-Direto.apk" data-download="android" rel="noopener">Baixar para Android</a>
-          <div class="dl-notice">
-            <strong>Quer todos os recursos?</strong>
-            <p>Este é o app Direto: arquivos, fotos, área de transferência e controle do celular. Notificações, SMS, códigos de verificação e o player precisam do app Completo, que o Google bloqueia quando instalado pelo navegador. Instale ou atualize o Completo pelo computador, com o celular no cabo USB.</p>
-            <a href="https://github.com/masterCorehub/masterSync#instalar-a-edição-completa-pelo-usb" rel="noopener">Como instalar pelo USB</a>
+            <div class="ml-card" data-card="sms">
+              <div class="ml-hd"><span class="ml-ic">SMS</span><div><b>Lucas Andrade</b><small>SMS em memória · sem disco</small></div><span class="ml-badge green">Entregue</span></div>
+              <p class="ml-body">Fechado. Te mando a versão nova até as 16h</p>
+              <div class="ml-actions"><span class="ml-reply">Responder pelo teclado do Mac</span></div>
+            </div>
+            <div class="ml-photo-slot" data-card="photo">
+              <img src="assets/shots/photo-sample.webp" alt="">
+              <span class="ml-photo-tag">IMG_2104.jpg</span>
+            </div>
+            <div class="ml-card" data-card="file">
+              <div class="ml-hd"><span class="ml-ic">DOC</span><div><b>Roteiro_viagem.docx · 312 KB</b><small>5 blocos de 64 KiB · Downloads/MasterSync</small></div><span class="ml-badge green">SHA‑256 OK</span></div>
+              <div class="ml-blks"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
           </div>
+          <i class="tgt" id="heroTgt"></i>
+        </div></div></div>
+        <div class="base" id="macBase"></div>
+        <div class="floor"></div>
+      </div>
+      <div class="sculp-host showcase-sculp" id="showcaseSculpture" role="img" aria-label="Símbolo metálico 3D do masterSync animando a transferência entre Android e Mac"><canvas></canvas></div>
+      <div class="demo-flyer" id="demoFlyer" aria-hidden="true"><span class="df-ic"></span><span class="df-tx"><b></b><small></small></span><em>TLS 1.3</em></div>
+      <div class="px" aria-hidden="true"><div class="in"><div class="s">
+        <i class="cam"></i><div class="sb"><span>08:47</span><svg width="16" height="9" viewBox="0 0 16 9" aria-hidden="true"><rect x=".5" y=".5" width="13" height="8" rx="2" fill="none" stroke="currentColor"/><rect x="2" y="2" width="9" height="5" rx="1" fill="currentColor"/><path d="M15 3v3" stroke="currentColor"/></svg></div>
+        <div class="px-top"><span>masterSync</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+        <div class="px-sculp"><img src="assets/brand/escultura-render-transparent.png" alt="" width="88" height="70"></div>
+        <div class="px-head"><b>Conectado</b><span>ao MacBook Pro</span></div>
+        <div class="px-status"><i></i>Rede local · 8 recursos ligados</div>
+        <div class="phone-live" id="phoneLiveEvent"></div>
+        <div class="px-actions">
+          <div class="px-btns">
+            <span class="px-btn solid">Enviar arquivo</span>
+            <span class="px-btn sec">Mensagem</span>
+          </div>
+          <span class="px-link">Ver recursos e permissões</span>
+        </div>
+      </div></div></div>
+    </div>
+  </div>
+  <script>(function (s) { if (s) s.style.setProperty('--k', Math.min(1, s.clientWidth / 812)); })(document.getElementById('scene'));</script>
+</section>
+
+<section class="day" id="dia" aria-labelledby="dia-t">
+  <h2 id="dia-t">Um dia comum, <span>com o celular no bolso o tempo todo.</span></h2>
+
+  <article class="st" data-pay="code">
+    <i class="node" aria-hidden="true"></i>
+    <div>
+      <p class="hour" aria-label="9 horas e 12 minutos">09<span>:</span>12</p>
+      <h3>Copiou num, está no outro.</h3>
+      <p>A área de transferência é uma só: copie um texto ou uma imagem no celular e cole no Mac, ou o contrário. Os códigos de verificação entram sozinhos: chegou o SMS, o Mac já copiou o número e avisa no canto da tela, sem entrar no histórico e saindo da área de transferência em 2 minutos.</p>
+      <span class="ed">celular ↔ Mac · 2FA automático em 2 min</span>
+    </div>
+    <div class="media dim rv">
+      <img src="assets/shots/visao-geral-escuro.webp" data-shot="visao-geral-{t}" width="1100" height="775" alt="Visão geral do masterSync com aviso flutuante de código 2FA copiado (dados de exemplo)" loading="lazy">
+      <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+      <div class="otp dock" role="img" aria-label="Aviso no Mac: código 482 913 copiado, sai da área de transferência em 1 minuto e 29 segundos">
+        <div class="r"><span class="lk"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Código copiado · SMS</div>
+        <div class="n">482 913</div>
+        <div class="t"><span>sai da área de transferência</span><span>1:29</span></div>
+        <div class="drain"><i></i></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="st wide" data-pay="photo">
+    <i class="node" aria-hidden="true"></i>
+    <div class="lead">
+      <div><p class="hour" aria-label="11 horas e 40 minutos">11<span>:</span>40</p></div>
+      <div>
+        <h3>A foto de agora há pouco, já na galeria do Mac.</h3>
+        <p>Tudo, Fotos, Vídeos, Capturas e Favoritas, por dia ou por mês. Atualiza sozinha quando você tira fotos novas.</p>
+        <span class="ed">celular → Mac · sincronização automática opcional</span>
+      </div>
+    </div>
+    <div class="media rv">
+      <img src="assets/shots/fotos-escuro.webp" data-shot="fotos-{t}" width="1100" height="825" alt="Galeria de fotos e vídeos do Android aberta no app do Mac (dados de exemplo)" loading="lazy">
+      <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+      <i class="tgt dock" style="left:17.8%;top:18.2%;width:12.6%;height:17.4%"></i>
+    </div>
+  </article>
+
+  <article class="st flipped" data-pay="sms">
+    <i class="node" aria-hidden="true"></i>
+    <div>
+      <p class="hour" aria-label="15 horas e 9 minutos">15<span>:</span>09</p>
+      <h3>O SMS chega no Mac. Responda pelo teclado.</h3>
+      <p>Leia, receba e responda as mensagens do celular, com nome dos contatos, busca e mensagens novas na hora. No Mac, os SMS ficam só na memória.</p>
+      <span class="ed">celular ↔ Mac · só SMS, sem RCS</span>
+    </div>
+    <div class="media rv">
+      <img src="assets/shots/sms-escuro.webp" data-shot="sms-{t}" width="1100" height="653" alt="Conversa por SMS no app do Mac (dados de exemplo)" loading="lazy">
+      <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+      <i class="tgt dock" style="left:34.4%;top:36.2%;width:32.4%;height:7.4%;border-radius:999px"></i>
+    </div>
+  </article>
+
+  <article class="st" data-pay="file" data-undock>
+    <i class="node" aria-hidden="true"></i>
+    <div>
+      <p class="hour" aria-label="16 horas e 5 minutos">16<span>:</span>05</p>
+      <h3>Arraste. O celular recebe em blocos conferidos.</h3>
+      <p>Arquivos ou pastas (pastas viram .zip). Cada bloco de até 64 KiB é confirmado por quem recebe e, no fim, o arquivo inteiro é conferido por SHA‑256. Se a rede cair, continua de onde parou.</p>
+      <span class="ed">Mac ↔ celular · até 4 GiB · SHA‑256</span>
+    </div>
+    <div class="media rv">
+      <img src="assets/shots/arquivos-escuro.webp" data-shot="arquivos-{t}" width="1100" height="746" alt="Tela de transferência de arquivos e armazenamento interno do Android no Mac (dados de exemplo)" loading="lazy">
+      <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+      <i class="tgt src" style="left:0;top:64.5%;width:64.8%;height:9.2%"></i>
+      <div class="blocks dock" role="img" aria-label="Roteiro_viagem.docx enviado em cinco blocos conferidos">
+        <div class="hd"><span><b>Roteiro_viagem.docx</b> · 312 KB</span><span id="blkN">5 de 5 · SHA‑256 conferido</span></div>
+        <i class="ok"><span>7e5c3a18f6d4b2907e5c3a18f6d4b290</span><b></b></i><i class="ok"><span>d4b2907e5c3a18f6d4b2907e5c3a18f6</span><b></b></i><i class="ok"><span>a18f6d4b2907e5c3a18f6d4b2907e5c3</span><b></b></i><i class="ok"><span>5c3a18f6d4b2907e5c3a18f6</span><b></b></i><i class="ok"><span>2907e5c3a18f6d4b</span><b></b></i>
+      </div>
+    </div>
+  </article>
+
+  <article class="st" data-pay="music">
+    <i class="node" aria-hidden="true"></i>
+    <div>
+      <p class="hour" aria-label="18 horas e 30 minutos">18<span>:</span>30</p>
+      <h3>O som do celular, nos alto-falantes do Mac.</h3>
+      <p>O que está tocando no celular (Spotify, YouTube e outros), com capa, posição, fila e a escolha de onde o som sai.</p>
+      <span class="ed">celular ↔ Mac · controles e áudio no Mac</span>
+    </div>
+    <div class="player">
+      <div class="pl media rv">
+        <img src="assets/shots/mini-player-escuro-expandido.webp" data-shot="mini-player-{t}-expandido" width="420" height="588" alt="Player de mídia do masterSync (dados de exemplo)" loading="lazy">
+        <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+        <i class="tgt dock" style="left:9.5%;top:13.8%;width:81%;height:18.2%"></i>
+      </div>
+      <ul><li><span>Som do celular</span><b>No Mac</b></li><li><span>Controles</span><b>tocar, pular, voltar 10 s</b></li><li><span>Fila</span><b>mídia no celular</b></li></ul>
+    </div>
+  </article>
+</section>
+
+<section class="priv" id="privacidade" aria-labelledby="priv-t">
+  <div class="stage" id="stage">
+    <h2 id="priv-t">O fio não sai <span>de casa.</span></h2>
+    <p class="intro">Tudo o que você viu acima fez o mesmo caminho: do celular ao roteador, do roteador ao Mac. Legível só nas duas pontas. No meio, cifrado em TLS 1.3.</p>
+    <div class="pv">
+      <div class="pb" id="pb" role="img" aria-label="Planta de uma casa: a rota do celular, na cozinha, até o Mac, no escritório, passa pelo roteador e não sai pelas paredes para a internet">
+        <div class="camera" id="camera">
+          <svg viewBox="20 60 700 640" aria-hidden="true">
+            <g class="walls" stroke-width="5" fill="none" stroke-linecap="square"><path vector-effect="non-scaling-stroke" d="M40 90h540v600H40z"/><path vector-effect="non-scaling-stroke" d="M300 90v200M300 350v80M40 430h150M250 430h330M380 430v110M380 600v90"/></g>
+            <g class="late soft" stroke-width="1.5" fill="none"><path vector-effect="non-scaling-stroke" d="M300 290a60 60 0 0 1 60 60M190 430a60 60 0 0 0 60 0"/></g>
+            <g class="late"><text class="rm-t" x="64" y="122">ESCRITÓRIO</text><text class="rm-t" x="324" y="122">SALA</text><text class="rm-t" x="64" y="462">QUARTO</text><text class="rm-t" x="404" y="462">COZINHA</text></g>
+            <circle class="wifi" cx="330" cy="420" r="290" fill="rgba(255,255,255,.02)" stroke="rgba(163,163,163,.32)" stroke-width="1.2" stroke-dasharray="4 7" vector-effect="non-scaling-stroke"/>
+            <g class="furn"><rect class="desk" x="70" y="150" width="190" height="70" rx="4" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+            <rect x="125" y="160" width="80" height="50" rx="5" fill="#0D0D0D" stroke="#404040" vector-effect="non-scaling-stroke"/><rect id="planMac" x="131" y="166" width="68" height="38" rx="2" fill="#22C55E" opacity=".75"/>
+            <rect class="router" x="312" y="400" width="36" height="20" rx="4" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path class="soft" d="M322 400v-14M338 400v-14" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>
+            <rect x="470" y="600" width="26" height="48" rx="6" fill="#0D0D0D" stroke="#22C55E" stroke-width="1.5" vector-effect="non-scaling-stroke" transform="rotate(-14 483 624)"/>
+            <path id="routeGhost" d="M483 610 C 470 520, 380 470, 330 420 S 220 260, 165 205" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+            <path id="route" d="M483 610 C 470 520, 380 470, 330 420 S 220 260, 165 205" fill="none" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+            <g class="inet"><path d="M580 300H700" class="soft" stroke-width="1.5" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"/><path d="M572 290l16 20M588 290l-16 20" stroke="#EF4444" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+            <text class="rm-t" x="600" y="284">INTERNET</text><text class="rm-t" x="600" y="326">nada sai</text><text class="rm-t" x="600" y="342">por aqui</text></g>
+            <g class="late lb"><rect x="58" y="232" width="150" height="26" rx="6"/><text x="68" y="249">Mac · <tspan>masterSync</tspan></text></g>
+            <g class="late lb"><rect x="236" y="320" width="160" height="26" rx="6"/><text x="246" y="337"><tspan>roteador</tspan> · Wi‑Fi</text></g>
+            <g class="late lb"><rect x="340" y="660" width="160" height="26" rx="6"/><text x="350" y="677">Android · <tspan>TLS 1.3</tspan></text></g>
+          </svg>
         </div>
       </div>
-    </section>
-  </main>
-
-  <footer class="foot"><div><span class="l"><img src="assets/logo.png" alt="">masterSync</span><span>Sem conta. Sem nuvem. Sem servidor.</span></div></footer>
+      <div>
+        <div class="cipher" id="cipher">
+          <div class="on"><small>no celular</small><span class="pt">Bora no futebol quinta? Tô montando o time</span></div>
+          <div class="mid"><small>na rede · TLS 1.3 · ilustração</small><span class="ct" id="ct">17 03 03 00 4f 9c e1 2a 7d b4 0f 63 c8 a1 5e 92 3b d7 08 f4 6a 11 c3 9e 2d 85 b0 47 ea 6f 13 d9 …</span></div>
+          <div><small>no Mac</small><span class="pt">Bora no futebol quinta? Tô montando o time</span></div>
+        </div>
+        <p class="pvnote">O celular confere o certificado ECDSA P‑256 do Mac com a impressão digital lida no QR <b>antes</b> de enviar qualquer dado.</p>
+      </div>
+    </div>
+    <svg id="stageSvg" aria-hidden="true"><path id="branch" stroke-width="1.7" stroke-linecap="round"/></svg>
+  </div>
+</section>
+<div class="after">
+  <ul class="layers" aria-label="Camadas da conexão">
+    <li>rede<span>sua Wi‑Fi, sem internet</span></li>
+    <li>descoberta<span>Bonjour (_nexus-sync._tcp)</span></li>
+    <li class="on">cifra<span>TLS 1.3</span></li>
+    <li class="on">identidade<span>certificado fixado pelo QR</span></li>
+    <li>QR de pareamento<span>vale 3 minutos</span></li>
+  </ul>
+  <div class="facts">
+    <div><h3>Sem conta</h3><p>Nenhum cadastro, nenhum login. Internet só para baixar o app.</p></div>
+    <div><h3>Certificado fixado</h3><p>O celular reconhece o Mac pela impressão digital do certificado, não pelo endereço IP.</p></div>
+    <div><h3>SMS só na memória</h3><p>Mensagens não são gravadas em disco no Mac. Notificações secretas não são espelhadas.</p></div>
+    <div><h3>Tudo opcional</h3><p>Cada recurso começa desligado e pode ser desligado a qualquer hora, nos dois lados.</p></div>
+  </div>
 </div>
 
-<script src="js/main.js"></script>
-<script src="js/demo.js"></script>
+<section class="rec" id="recursos" aria-labelledby="rec-t">
+  <h2 id="rec-t">Tudo o que passa <span>pelo fio.</span></h2>
+  <p class="intro">Todos os recursos funcionam diretamente entre o aplicativo do Android e o do Mac na rede local. Escolha uma categoria ou pesquise para ver os requisitos de cada um.</p>
+  <div class="rec-tools">
+    <label class="find"><span class="sr">Procurar um recurso</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="recFind" placeholder="Procurar entre os 34 recursos" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <p class="rec-count" id="recCount" aria-live="polite"><b>34</b> recursos incluídos no masterSync.</p>
+  <div class="rx" id="rx">
+    <svg class="rx-link" aria-hidden="true"><path id="rxPath"/></svg>
+    <button type="button" class="rx-cat" id="rxc-conexao" aria-expanded="true" aria-controls="rxp-conexao" style="--row:1"><i class="node cat-node" aria-hidden="true"></i><span class="nm">Conexão e privacidade</span><span class="ct"><b>6</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel is-on" id="rxp-conexao" role="region" aria-labelledby="rxc-conexao">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>Pareamento por QR</b><span class="dt">O Mac gera o código, o Android lê, você confere o nome do aparelho e autoriza.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>O QR vale 3 minutos e serve a um aparelho só.</p></details></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>Conexão direta e cifrada</b><span class="dt">TLS 1.3 com o certificado do Mac conferido pela impressão digital lida no QR.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Os dois na mesma rede Wi‑Fi. Sem conta, sem nuvem.</p></details></li>
+        <li class="rx-f" style="--i:2"><div class="rx-main"><b>Conexão alternativa por cabo USB</b><span class="dt">O mesmo pareamento, por um túnel local no cabo.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Depuração USB ligada e o comando adb reverse.</p></details></li>
+        <li class="rx-f" style="--i:3"><div class="rx-main"><b>Conexão em segundo plano</b><span class="dt">O celular continua conectado enquanto você usa outros apps.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>O Android mostra uma notificação com a ação Parar.</p></details></li>
+        <li class="rx-f" style="--i:4"><div class="rx-main"><b>Bateria e carregamento</b><span class="dt">Nível e estado de carga do celular na barra lateral e na barra de menu do Mac.</span></div><div class="rx-req"><span class="rt">celular → Mac</span></div></li>
+        <li class="rx-f" style="--i:5"><div class="rx-main"><b>Vários aparelhos</b><span class="dt">O Mac registra vários celulares; o Android guarda vários Macs e usa um por vez.</span></div><div class="rx-req"><span class="rt">celular ↔ Mac</span></div></li>
+      </ul>
+    </div>
+    <button type="button" class="rx-cat" id="rxc-mensagens" aria-expanded="false" aria-controls="rxp-mensagens" style="--row:2"><i class="node cat-node" aria-hidden="true"></i><span class="nm">Notificações e mensagens</span><span class="ct"><b>7</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel" id="rxp-mensagens" role="region" aria-labelledby="rxc-mensagens">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>Notificações do Android no Mac</b><span class="dt">Com o ícone do app do celular, no estilo do macOS ou num cartão próprio no canto da tela.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Acesso às notificações no Android. Notificações marcadas como secretas não são espelhadas.</p></details></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>Responder, dispensar e limpar</b><span class="dt">Dispensou no Mac, some no celular. Responda direto do aviso.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Responder só quando o app do celular oferece resposta.</p></details></li>
+        <li class="rx-f" style="--i:2"><div class="rx-main"><b>Ocultar o conteúdo de um app ou conversa</b><span class="dt">O aviso chega sem o texto da mensagem.</span></div><div class="rx-req"><span class="rt">celular → Mac</span></div></li>
+        <li class="rx-f" style="--i:3"><div class="rx-main"><b>SMS no Mac</b><span class="dt">Ler, receber e responder, com nome dos contatos, busca e contador de não lidas.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Só SMS, sem RCS. Remetentes com nome (como &quot;NUBANK&quot;) podem ser lidos, mas não respondidos. No Mac, os SMS ficam só na memória.</p></details></li>
+        <li class="rx-f" style="--i:4"><div class="rx-main"><b>Códigos de verificação (2FA)</b><span class="dt">O Mac copia o código e avisa no canto da tela, até com o celular bloqueado.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Não entra no histórico e sai da área de transferência em 2 minutos. Com &quot;ocultar conteúdo&quot;, não é enviado.</p></details></li>
+        <li class="rx-f" style="--i:5"><div class="rx-main"><b>Conversa entre o Mac e o celular</b><span class="dt">Texto, links e imagens numa conversa própria, com aviso no outro aparelho.</span></div><div class="rx-req"><span class="rt">celular ↔ Mac</span></div></li>
+        <li class="rx-f" style="--i:6"><div class="rx-main"><b>Abrir no Mac um link do celular</b><span class="dt">O link abre no navegador padrão do Mac.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Só endereços http e https.</p></details></li>
+      </ul>
+    </div>
+    <button type="button" class="rx-cat" id="rxc-arquivos" aria-expanded="false" aria-controls="rxp-arquivos" style="--row:3"><i class="node cat-node" aria-hidden="true"></i><span class="nm">Fotos, arquivos e documentos</span><span class="ct"><b>6</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel" id="rxp-arquivos" role="region" aria-labelledby="rxc-arquivos">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>Galeria do celular</b><span class="dt">Tudo, Fotos, Vídeos, Capturas e Favoritas, por dia ou por mês, com álbuns e visualizador.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Permissão de fotos e vídeos no Android.</p></details></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>Fotos novas sozinhas</b><span class="dt">A galeria do Mac atualiza quando você tira fotos.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Opcional, nos dois lados.</p></details></li>
+        <li class="rx-f" style="--i:2"><div class="rx-main"><b>Enviar arquivos e pastas</b><span class="dt">Arraste para o celular; pastas viram .zip. Cada bloco é conferido e a transferência continua se a rede cair.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Até 4 GiB por arquivo.</p></details></li>
+        <li class="rx-f" style="--i:3"><div class="rx-main"><b>Armazenamento interno do celular</b><span class="dt">Navegue pelas pastas e baixe o que quiser, com o espaço livre de cada tipo.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Controle por Wi‑Fi (ADB). A pasta Android/data é bloqueada pelo próprio Android.</p></details></li>
+        <li class="rx-f" style="--i:4"><div class="rx-main"><b>Digitalizar documentos</b><span class="dt">A câmera de documentos abre no celular e a página chega ao Mac, em JPEG e PDF.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Na primeira vez, o Android pode baixar o scanner pelo Google Play.</p></details></li>
+        <li class="rx-f" style="--i:5"><div class="rx-main"><b>Enviar ao Android pelo Finder</b><span class="dt">Serviços → Enviar ao Android, para arquivos e texto.</span></div><div class="rx-req"><span class="rt">Mac → celular</span></div></li>
+      </ul>
+    </div>
+    <button type="button" class="rx-cat" id="rxc-transferencia" aria-expanded="false" aria-controls="rxp-transferencia" style="--row:4"><i class="node cat-node" aria-hidden="true"></i><span class="nm">Área de transferência</span><span class="ct"><b>3</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel" id="rxp-transferencia" role="region" aria-labelledby="rxc-transferencia">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>Texto e imagens nos dois sentidos</b><span class="dt">Copie num aparelho e cole no outro.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Imagens até 8 MiB. No Android 10+, a cópia sai quando o masterSync está em foco ou pelo teclado próprio.</p></details></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>Com o app fechado no celular</b><span class="dt">Cópias novas vão para o Mac com qualquer teclado.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Pelo cabo USB, ou por Wi‑Fi com depuração sem fio (Android 11+).</p></details></li>
+        <li class="rx-f" style="--i:2"><div class="rx-main"><b>Histórico de texto no Mac</b><span class="dt">Com fixação e exclusão de itens.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">no Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Opcional. Itens marcados como sensíveis ficam de fora.</p></details></li>
+      </ul>
+    </div>
+    <button type="button" class="rx-cat" id="rxc-controle" aria-expanded="false" aria-controls="rxp-controle" style="--row:5"><i class="node cat-node" aria-hidden="true"></i><span class="nm">Controle do celular</span><span class="ct"><b>8</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel" id="rxp-controle" role="region" aria-labelledby="rxc-controle">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>Usar o Android no Mac</b><span class="dt">A tela do celular numa janela, com mouse, rolagem e teclado, sem cair quando ele bloqueia.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Controle por Wi‑Fi (ADB), Android 11+, e o scrcpy instalado no Mac.</p></details></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>Espelhar a tela</b><span class="dt">Visualização da tela do celular em janela ou tela cheia.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>O Android pede consentimento a cada sessão.</p></details></li>
+        <li class="rx-f" style="--i:2"><div class="rx-main"><b>Apps do celular como apps do Mac</b><span class="dt">Fixe um app do Android: ele aparece no Launchpad e no Spotlight e abre numa janela própria.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Controle por Wi‑Fi (ADB).</p></details></li>
+        <li class="rx-f" style="--i:3"><div class="rx-main"><b>Tocar o celular</b><span class="dt">Para encontrar o aparelho pela casa.</span></div><div class="rx-req"><span class="rt">Mac → celular</span></div></li>
+        <li class="rx-f" style="--i:4"><div class="rx-main"><b>Lanterna</b><span class="dt">Acender e apagar pelo Mac.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Só em aparelhos com lanterna.</p></details></li>
+        <li class="rx-f" style="--i:5"><div class="rx-main"><b>Não perturbe e Silencioso</b><span class="dt">Ligar e desligar pelo Mac.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Acesso ao Não Perturbe no Android.</p></details></li>
+        <li class="rx-f" style="--i:6"><div class="rx-main"><b>Bloquear a tela</b><span class="dt">Bloqueia o celular com um clique.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Controle por Wi‑Fi (ADB).</p></details></li>
+        <li class="rx-f" style="--i:7"><div class="rx-main"><b>Hotspot</b><span class="dt">Abre a tela de hotspot do celular.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">Mac → celular</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>O Android não deixa ligar o hotspot de fora. Controle por Wi‑Fi (ADB).</p></details></li>
+      </ul>
+    </div>
+    <button type="button" class="rx-cat" id="rxc-midia" aria-expanded="false" aria-controls="rxp-midia" style="--row:6"><i class="node cat-node" aria-hidden="true"></i><span class="nm">Mídia</span><span class="ct"><b>2</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel" id="rxp-midia" role="region" aria-labelledby="rxc-midia">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>O que está tocando</b><span class="dt">Spotify, YouTube e outros, com capa, posição, fila e controles.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular ↔ Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Acesso às notificações no Android.</p></details></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>O som do celular no Mac</b><span class="dt">Escolha se o áudio sai no Mac ou no celular.</span></div><details class="rx-req" name="rxreq"><summary><span class="rt">celular → Mac</span><span class="sl">Requisitos e limites</span><i aria-hidden="true"></i></summary><p>Controle por Wi‑Fi (ADB), Android 11+.</p></details></li>
+      </ul>
+    </div>
+    <button type="button" class="rx-cat" id="rxc-mac" aria-expanded="false" aria-controls="rxp-mac" style="--row:7"><i class="node cat-node" aria-hidden="true"></i><span class="nm">No Mac</span><span class="ct"><b>2</b></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="rx-panel" id="rxp-mac" role="region" aria-labelledby="rxc-mac">
+      <ul class="rx-list">
+        <li class="rx-f" style="--i:0"><div class="rx-main"><b>Barra de menu</b><span class="dt">Bateria, não lidas, os seis comandos, últimas notificações e o último texto copiado.</span></div><div class="rx-req"><span class="rt">no Mac</span></div></li>
+        <li class="rx-f" style="--i:1"><div class="rx-main"><b>Atalhos de teclado</b><span class="dt">Digitalizar e outras ações com atalhos personalizáveis.</span></div><div class="rx-req"><span class="rt">no Mac</span></div></li>
+      </ul>
+    </div>
+    <div class="rx-panel rx-results" id="rxResults" role="region" aria-label="Resultados da busca">
+      <ul class="rx-list"></ul>
+      <p class="rx-empty" hidden>Nenhum recurso com esse nome. Tente “foto”, “SMS” ou “arquivo”.</p>
+      <a class="rx-more" href="recursos.html" hidden></a>
+    </div>
+  </div>
+  <a class="rx-all" href="recursos.html">Abrir o catálogo completo, com todos os requisitos <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</section>
+
+<section class="dl" id="baixar" aria-labelledby="dl-t">
+  <h2 id="dl-t">Um app em cada ponta do fio.</h2>
+  <p class="pair" id="pair">Pareamento por QR: o Mac gera, o Android lê, você autoriza. <b>Uma vez só.</b></p>
+  <div class="fin-sculp-wrap">
+    <div class="sculp-host fin-sculp" id="finaleSculpture" role="img" aria-label="Escultura metálica em Three.js do masterSync reunindo suas duas peças no pareamento"><canvas></canvas></div>
+    <span class="fin-sculp-cap">Reconexão · As duas pontas se unem pelo QR</span>
+  </div>
+  <i class="node split" id="split" aria-hidden="true"></i>
+  <div class="ends">
+    <div class="end">
+      <span class="chip" id="c1" aria-hidden="true"><span class="qr"><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i></span>QR gerado · vale 3 min</span>
+      <span class="chip" id="c3" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pixel 9 Pro autorizado</span>
+      <h3>Mac</h3><p>macOS 14 ou mais novo. Abra o DMG e arraste o masterSync para Aplicativos.</p>
+      <a class="btn f" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-macOS.dmg" rel="noopener">Baixar para Mac</a>
+      <p class="usb">Na primeira vez, clique com o botão direito no app e escolha Abrir: ele usa assinatura local, sem notarização da Apple.</p>
+    </div>
+    <div class="end">
+      <span class="chip" id="c2" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg>QR lido · certificado conferido</span>
+      <h3>Android</h3><p>Android 10 ou mais novo. Instale o app no celular e escaneie o QR exibido pelo Mac.</p>
+      <a class="btn g" href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener">Baixar para Android</a>
+      <p class="usb">Inclui notificações, SMS, códigos 2FA, fotos, arquivos, área de transferência, player e controle de tela. O controle remoto e a captura contínua da área de transferência usam depuração sem fio (Android 11+).</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <span>masterSync · Sem conta. Sem nuvem. Sem servidor. <span class="note">Capturas do app com dados de exemplo.</span></span>
+  <nav aria-label="Links do projeto">
+    <a href="https://github.com/masterCorehub/masterSync/blob/main/docs/GUIA-DE-USO.md" rel="noopener">Guia de uso</a>
+    <a href="https://github.com/masterCorehub/masterSync/blob/main/docs/PROTOCOLO.md" rel="noopener">Protocolo</a>
+    <a href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener">Versões</a>
+    <a href="https://github.com/masterCorehub/masterSync" rel="noopener">Código no GitHub</a>
+  </nav>
+</footer>
+
+<script src="assets/brand/escultura-data.js" defer></script>
+<script src="js/sculpture-webgl.js" defer></script>
+<script type="module" src="js/sculpture-three.js"></script>
+<script src="js/glyph.js" defer></script>
+<script src="js/explorer.js" defer></script>
+<script src="js/fio.js" defer></script>
 </body>
 </html>

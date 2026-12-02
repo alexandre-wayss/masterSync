@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo de recursos · masterSync</title>
+<meta name="description" content="Os 34 recursos do masterSync, por categoria, com os requisitos técnicos e limites de cada um.">
+<link rel="canonical" href="https://mastersync-site.vercel.app/recursos.html">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="masterSync">
+<meta property="og:title" content="Catálogo de recursos do masterSync">
+<meta property="og:description" content="O Android e o Mac conversando direto pela sua rede Wi‑Fi. Sem conta, sem nuvem, sem servidor.">
+<meta property="og:url" content="https://mastersync-site.vercel.app/recursos.html">
+<meta property="og:image" content="https://mastersync-site.vercel.app/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="O app masterSync no Mac, com as notificações do celular Android chegando pela rede local">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script>
+  try {
+    var p = new URLSearchParams(location.search).get('theme');
+    var t = (p === 'light' || p === 'dark') ? p : localStorage.getItem('mastersync-theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="cat-page">
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <a class="brand" href="index.html">
+    <img class="brand-mark brand-mark-dark" src="assets/brand/logo-branca.svg" alt="" width="28" height="22">
+    <img class="brand-mark brand-mark-light" src="assets/brand/logo-preta.svg" alt="" width="28" height="22">
+    masterSync
+  </a>
+  <nav aria-label="Seções"><a href="index.html#dispositivos">Demonstração</a><a href="index.html#dia">O dia</a><a href="index.html#privacidade">Privacidade</a><a href="index.html#recursos">Recursos</a></nav>
+  <button class="tb" id="themeBtn" type="button" aria-label="Mudar para tema claro"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="themeIcon" d=""/></svg></button>
+  <a class="btn f sm" href="index.html#baixar">Baixar</a>
+</header>
+<main id="conteudo">
+<section class="rec cat-full" aria-labelledby="rec-t">
+  <a class="back" href="index.html#recursos"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Voltar para a página inicial</a>
+  <h1 id="rec-t">Catálogo de <span>recursos.</span></h1>
+  <p class="intro">Os 34 recursos do masterSync, por categoria, funcionando diretamente entre o aplicativo do Android e o do Mac na rede local. Onde um recurso pede controle por Wi‑Fi (ADB), uma versão do Android ou uma permissão, a coluna de requisitos informa.</p>
+  <nav class="toc" aria-label="Categorias"><a href="#conexao">Conexão e privacidade <span>6</span></a><a href="#mensagens">Notificações e mensagens <span>7</span></a><a href="#arquivos">Fotos, arquivos e documentos <span>6</span></a><a href="#transferencia">Área de transferência <span>3</span></a><a href="#controle">Controle do celular <span>8</span></a><a href="#midia">Mídia <span>2</span></a><a href="#mac">No Mac <span>2</span></a></nav>
+  <div class="rec-tools">
+    <label class="find"><span class="sr">Procurar um recurso</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="recFind" placeholder="Procurar: SMS, foto, arquivo…" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <p class="rec-count" id="recCount" aria-live="polite"><b>34</b> recursos incluídos no masterSync.</p>
+  <table class="rec-t">
+    <caption class="sr">Recursos do masterSync por categoria, com os requisitos e limites de cada um</caption>
+    <thead><tr><th scope="col">Recurso</th><th scope="col" class="c-req">Requisitos e limites</th></tr></thead>
+    <tbody data-cat="conexao">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="conexao"><i class="node cat-node on" aria-hidden="true"></i>Conexão e privacidade <span class="n">6</span></th></tr>
+      <tr class="f"><th scope="row"><b>Pareamento por QR</b><span class="dt">O Mac gera o código, o Android lê, você confere o nome do aparelho e autoriza.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">O QR vale 3 minutos e serve a um aparelho só.</td></tr>
+      <tr class="f"><th scope="row"><b>Conexão direta e cifrada</b><span class="dt">TLS 1.3 com o certificado do Mac conferido pela impressão digital lida no QR.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">Os dois na mesma rede Wi‑Fi. Sem conta, sem nuvem.</td></tr>
+      <tr class="f"><th scope="row"><b>Conexão alternativa por cabo USB</b><span class="dt">O mesmo pareamento, por um túnel local no cabo.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">Depuração USB ligada e o comando adb reverse.</td></tr>
+      <tr class="f"><th scope="row"><b>Conexão em segundo plano</b><span class="dt">O celular continua conectado enquanto você usa outros apps.</span><span class="rt">celular → Mac</span></th><td class="c-req">O Android mostra uma notificação com a ação Parar.</td></tr>
+      <tr class="f"><th scope="row"><b>Bateria e carregamento</b><span class="dt">Nível e estado de carga do celular na barra lateral e na barra de menu do Mac.</span><span class="rt">celular → Mac</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+      <tr class="f"><th scope="row"><b>Vários aparelhos</b><span class="dt">O Mac registra vários celulares; o Android guarda vários Macs e usa um por vez.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+    </tbody>
+    <tbody data-cat="mensagens">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="mensagens"><i class="node cat-node on" aria-hidden="true"></i>Notificações e mensagens <span class="n">7</span></th></tr>
+      <tr class="f"><th scope="row"><b>Notificações do Android no Mac</b><span class="dt">Com o ícone do app do celular, no estilo do macOS ou num cartão próprio no canto da tela.</span><span class="rt">celular → Mac</span></th><td class="c-req">Acesso às notificações no Android. Notificações marcadas como secretas não são espelhadas.</td></tr>
+      <tr class="f"><th scope="row"><b>Responder, dispensar e limpar</b><span class="dt">Dispensou no Mac, some no celular. Responda direto do aviso.</span><span class="rt">Mac → celular</span></th><td class="c-req">Responder só quando o app do celular oferece resposta.</td></tr>
+      <tr class="f"><th scope="row"><b>Ocultar o conteúdo de um app ou conversa</b><span class="dt">O aviso chega sem o texto da mensagem.</span><span class="rt">celular → Mac</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+      <tr class="f"><th scope="row"><b>SMS no Mac</b><span class="dt">Ler, receber e responder, com nome dos contatos, busca e contador de não lidas.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">Só SMS, sem RCS. Remetentes com nome (como &quot;NUBANK&quot;) podem ser lidos, mas não respondidos. No Mac, os SMS ficam só na memória.</td></tr>
+      <tr class="f"><th scope="row"><b>Códigos de verificação (2FA)</b><span class="dt">O Mac copia o código e avisa no canto da tela, até com o celular bloqueado.</span><span class="rt">celular → Mac</span></th><td class="c-req">Não entra no histórico e sai da área de transferência em 2 minutos. Com &quot;ocultar conteúdo&quot;, não é enviado.</td></tr>
+      <tr class="f"><th scope="row"><b>Conversa entre o Mac e o celular</b><span class="dt">Texto, links e imagens numa conversa própria, com aviso no outro aparelho.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+      <tr class="f"><th scope="row"><b>Abrir no Mac um link do celular</b><span class="dt">O link abre no navegador padrão do Mac.</span><span class="rt">celular → Mac</span></th><td class="c-req">Só endereços http e https.</td></tr>
+    </tbody>
+    <tbody data-cat="arquivos">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="arquivos"><i class="node cat-node on" aria-hidden="true"></i>Fotos, arquivos e documentos <span class="n">6</span></th></tr>
+      <tr class="f"><th scope="row"><b>Galeria do celular</b><span class="dt">Tudo, Fotos, Vídeos, Capturas e Favoritas, por dia ou por mês, com álbuns e visualizador.</span><span class="rt">celular → Mac</span></th><td class="c-req">Permissão de fotos e vídeos no Android.</td></tr>
+      <tr class="f"><th scope="row"><b>Fotos novas sozinhas</b><span class="dt">A galeria do Mac atualiza quando você tira fotos.</span><span class="rt">celular → Mac</span></th><td class="c-req">Opcional, nos dois lados.</td></tr>
+      <tr class="f"><th scope="row"><b>Enviar arquivos e pastas</b><span class="dt">Arraste para o celular; pastas viram .zip. Cada bloco é conferido e a transferência continua se a rede cair.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">Até 4 GiB por arquivo.</td></tr>
+      <tr class="f"><th scope="row"><b>Armazenamento interno do celular</b><span class="dt">Navegue pelas pastas e baixe o que quiser, com o espaço livre de cada tipo.</span><span class="rt">celular → Mac</span></th><td class="c-req">Controle por Wi‑Fi (ADB). A pasta Android/data é bloqueada pelo próprio Android.</td></tr>
+      <tr class="f"><th scope="row"><b>Digitalizar documentos</b><span class="dt">A câmera de documentos abre no celular e a página chega ao Mac, em JPEG e PDF.</span><span class="rt">celular → Mac</span></th><td class="c-req">Na primeira vez, o Android pode baixar o scanner pelo Google Play.</td></tr>
+      <tr class="f"><th scope="row"><b>Enviar ao Android pelo Finder</b><span class="dt">Serviços → Enviar ao Android, para arquivos e texto.</span><span class="rt">Mac → celular</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+    </tbody>
+    <tbody data-cat="transferencia">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="transferencia"><i class="node cat-node on" aria-hidden="true"></i>Área de transferência <span class="n">3</span></th></tr>
+      <tr class="f"><th scope="row"><b>Texto e imagens nos dois sentidos</b><span class="dt">Copie num aparelho e cole no outro.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">Imagens até 8 MiB. No Android 10+, a cópia sai quando o masterSync está em foco ou pelo teclado próprio.</td></tr>
+      <tr class="f"><th scope="row"><b>Com o app fechado no celular</b><span class="dt">Cópias novas vão para o Mac com qualquer teclado.</span><span class="rt">celular → Mac</span></th><td class="c-req">Pelo cabo USB, ou por Wi‑Fi com depuração sem fio (Android 11+).</td></tr>
+      <tr class="f"><th scope="row"><b>Histórico de texto no Mac</b><span class="dt">Com fixação e exclusão de itens.</span><span class="rt">no Mac</span></th><td class="c-req">Opcional. Itens marcados como sensíveis ficam de fora.</td></tr>
+    </tbody>
+    <tbody data-cat="controle">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="controle"><i class="node cat-node on" aria-hidden="true"></i>Controle do celular <span class="n">8</span></th></tr>
+      <tr class="f"><th scope="row"><b>Usar o Android no Mac</b><span class="dt">A tela do celular numa janela, com mouse, rolagem e teclado, sem cair quando ele bloqueia.</span><span class="rt">Mac → celular</span></th><td class="c-req">Controle por Wi‑Fi (ADB), Android 11+, e o scrcpy instalado no Mac.</td></tr>
+      <tr class="f"><th scope="row"><b>Espelhar a tela</b><span class="dt">Visualização da tela do celular em janela ou tela cheia.</span><span class="rt">celular → Mac</span></th><td class="c-req">O Android pede consentimento a cada sessão.</td></tr>
+      <tr class="f"><th scope="row"><b>Apps do celular como apps do Mac</b><span class="dt">Fixe um app do Android: ele aparece no Launchpad e no Spotlight e abre numa janela própria.</span><span class="rt">Mac → celular</span></th><td class="c-req">Controle por Wi‑Fi (ADB).</td></tr>
+      <tr class="f"><th scope="row"><b>Tocar o celular</b><span class="dt">Para encontrar o aparelho pela casa.</span><span class="rt">Mac → celular</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+      <tr class="f"><th scope="row"><b>Lanterna</b><span class="dt">Acender e apagar pelo Mac.</span><span class="rt">Mac → celular</span></th><td class="c-req">Só em aparelhos com lanterna.</td></tr>
+      <tr class="f"><th scope="row"><b>Não perturbe e Silencioso</b><span class="dt">Ligar e desligar pelo Mac.</span><span class="rt">Mac → celular</span></th><td class="c-req">Acesso ao Não Perturbe no Android.</td></tr>
+      <tr class="f"><th scope="row"><b>Bloquear a tela</b><span class="dt">Bloqueia o celular com um clique.</span><span class="rt">Mac → celular</span></th><td class="c-req">Controle por Wi‑Fi (ADB).</td></tr>
+      <tr class="f"><th scope="row"><b>Hotspot</b><span class="dt">Abre a tela de hotspot do celular.</span><span class="rt">Mac → celular</span></th><td class="c-req">O Android não deixa ligar o hotspot de fora. Controle por Wi‑Fi (ADB).</td></tr>
+    </tbody>
+    <tbody data-cat="midia">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="midia"><i class="node cat-node on" aria-hidden="true"></i>Mídia <span class="n">2</span></th></tr>
+      <tr class="f"><th scope="row"><b>O que está tocando</b><span class="dt">Spotify, YouTube e outros, com capa, posição, fila e controles.</span><span class="rt">celular ↔ Mac</span></th><td class="c-req">Acesso às notificações no Android.</td></tr>
+      <tr class="f"><th scope="row"><b>O som do celular no Mac</b><span class="dt">Escolha se o áudio sai no Mac ou no celular.</span><span class="rt">celular → Mac</span></th><td class="c-req">Controle por Wi‑Fi (ADB), Android 11+.</td></tr>
+    </tbody>
+    <tbody data-cat="mac">
+      <tr class="cat"><th scope="rowgroup" colspan="2" id="mac"><i class="node cat-node on" aria-hidden="true"></i>No Mac <span class="n">2</span></th></tr>
+      <tr class="f"><th scope="row"><b>Barra de menu</b><span class="dt">Bateria, não lidas, os seis comandos, últimas notificações e o último texto copiado.</span><span class="rt">no Mac</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+      <tr class="f"><th scope="row"><b>Atalhos de teclado</b><span class="dt">Digitalizar e outras ações com atalhos personalizáveis.</span><span class="rt">no Mac</span></th><td class="c-req"><span class="none">Nada além do pareamento.</span></td></tr>
+    </tbody>
+  </table>
+  <p class="rec-none" id="recNone" hidden>Nenhum recurso com esse nome. Tente “foto”, “SMS” ou “arquivo”.</p>
+  <p class="rec-legend">Controle por Wi‑Fi (ADB): depuração sem fio ligada no Android (11+) e as ferramentas do Android instaladas no Mac; o guia do app ajuda a configurar.</p>
+  <div class="cat-cta">
+    <a class="btn f" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-macOS.dmg" rel="noopener">Baixar para Mac</a>
+    <a class="btn g" href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener">Baixar para Android</a>
+  </div>
+</section>
+</main>
+<footer class="foot">
+  <span>masterSync · Sem conta. Sem nuvem. Sem servidor.</span>
+  <nav aria-label="Links do projeto">
+    <a href="https://github.com/masterCorehub/masterSync/blob/main/docs/GUIA-DE-USO.md" rel="noopener">Guia de uso</a>
+    <a href="https://github.com/masterCorehub/masterSync/blob/main/docs/PROTOCOLO.md" rel="noopener">Protocolo</a>
+    <a href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener">Versões</a>
+    <a href="https://github.com/masterCorehub/masterSync" rel="noopener">Código no GitHub</a>
+  </nav>
+</footer>
+<script src="js/recursos.js" defer></script>
+</body>
+</html>

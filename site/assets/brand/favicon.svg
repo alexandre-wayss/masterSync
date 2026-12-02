@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>masterSync</title>
+  <style>
+    .bg { fill: #111111; }
+    .mark { fill: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #000000; stroke: #2b2b2b; stroke-width: 1; }
+      .mark { fill: #ffffff; }
+    }
+  </style>
+  <rect class="bg" x="2" y="2" width="60" height="60" rx="15"/>
+  <g class="mark" transform="translate(8, 12) scale(0.096) translate(-30, -5)">
+    <path d="M 249 80 C 170 98 49 184 48 275 C 47 359 177 442 288 375 C 220 350 153 302 153 250 C 153 205 205 150 260 130 Z"/>
+    <path transform="rotate(180 280 207)" d="M 249 80 C 170 98 49 184 48 275 C 47 359 177 442 288 375 C 220 350 153 302 153 250 C 153 205 205 150 260 130 Z"/>
+  </g>
+</svg>
