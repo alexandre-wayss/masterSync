@@ -67,7 +67,6 @@ struct ClipboardHistoryView: View {
     @State private var query = ""
     @State private var origin = Origin.all
     @State private var selection: String?
-    @State private var revealed: String?
     @State private var copyStatus: Bool?
     @FocusState private var searchFocused: Bool
     @FocusState private var focusedItem: String?
@@ -104,7 +103,6 @@ struct ClipboardHistoryView: View {
                         TextField("Buscar no histórico…", text: $query).textFieldStyle(.plain)
                             .focused($searchFocused)
                             .onSubmit {
-                                // Search submission selects a result; revealing remains a separate action.
                                 if let id = items.first?.id { select(id); focusedItem = id }
                             }
                     }
@@ -135,17 +133,8 @@ struct ClipboardHistoryView: View {
             .padding(14)
             .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(palette.line).allowsHitTesting(false) }
         }
-        .onChange(of: query) { revealed = nil }
-        .onChange(of: origin) { revealed = nil }
         .onChange(of: items.map(\.id)) { _, ids in
-            if let selection, !ids.contains(selection) {
-                self.selection = nil
-                revealed = nil
-            }
-        }
-        .onExitCommand { revealed = nil }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            revealed = nil
+            if let selection, !ids.contains(selection) { self.selection = nil }
         }
     }
 
@@ -159,7 +148,6 @@ struct ClipboardHistoryView: View {
 
     private func select(_ id: String) {
         selection = id
-        revealed = nil
         copyStatus = nil
     }
 
@@ -201,8 +189,8 @@ struct ClipboardHistoryView: View {
         return Button { select(item.id) } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Label("Texto · \(item.text.count) caracteres", systemImage: item.pinned ? "pin" : "text.alignleft")
-                        .font(.callout.weight(.medium))
+                    Label(snippet(item.text), systemImage: item.pinned ? "pin" : "text.alignleft")
+                        .font(.callout.weight(.medium)).lineLimit(1)
                     Text(source(item).rawValue).font(.caption).foregroundStyle(palette.muted)
                 }
                 Spacer()
@@ -220,7 +208,6 @@ struct ClipboardHistoryView: View {
         .onKeyPress(.downArrow) { move(1, from: item, in: items) }
         .onKeyPress(.return) {
             if selection != item.id { select(item.id) }
-            revealed = item.id
             return .handled
         }
         .contextMenu {
@@ -228,6 +215,13 @@ struct ClipboardHistoryView: View {
             Button(item.pinned ? "Desafixar" : "Fixar") { clipboard.pin(item.id) }
             Button("Excluir", role: .destructive) { clipboard.delete(item.id) }
         }
+    }
+
+    /// The first line of the text, cut short; the whole text is in the preview.
+    private func snippet(_ text: String) -> String {
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? "(texto vazio)" : trimmed
     }
 
     private func move(_ step: Int, from item: ClipboardItem, in items: [ClipboardItem]) -> KeyPress.Result {
@@ -245,18 +239,11 @@ struct ClipboardHistoryView: View {
             if let item {
                 Text("\(source(item).rawValue) · \(item.date.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(palette.muted)
-                if revealed == item.id {
-                    SnapshotAwareScroll {
-                        Text(item.text).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 220)
-                    Button("Ocultar prévia") { revealed = nil }.buttonStyle(UtilityButtonStyle(kind: .tertiary))
-                } else {
-                    Text("Conteúdo oculto").font(.callout.weight(.semibold))
-                    Button("Mostrar prévia") { revealed = item.id }
-                        .buttonStyle(UtilityButtonStyle(kind: .primary))
+                SnapshotAwareScroll {
+                    Text(item.text).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(maxHeight: 220)
                 HStack(spacing: 5) {
                     Button("Copiar") { copyStatus = clipboard.apply(item.text) }.buttonStyle(UtilityButtonStyle())
                     Button(item.pinned ? "Desafixar" : "Fixar") { clipboard.pin(item.id) }
@@ -272,7 +259,7 @@ struct ClipboardHistoryView: View {
                         .accessibilityAddTraits(.updatesFrequently)
                 }
             } else {
-                Text("Selecione um item. O texto completo permanece oculto até você pedir para ver.")
+                Text("Selecione um item para ver o texto completo.")
                     .foregroundStyle(palette.muted)
             }
         }
