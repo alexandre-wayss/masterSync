@@ -105,7 +105,7 @@
   var split = $('#split'), dl = $('#baixar'), pair = $('#pair');
   var dlLoom = $('#dlLoom'), dlThesis = $('#dlThesis'), bridgeWire = $('#bridgeWire');
   var endMac = $('#endMac'), endAndroid = $('#endAndroid');
-  var chips = [$('#c1'), $('#c2'), $('#c3')].filter(Boolean);
+  var qrChip = $('#c1');
   var progBar = $('.prog');
 
   // Three.js Sculptures (mounted as soon as sculpture-three.js module is ready)
@@ -1085,11 +1085,11 @@
 
     var f0 = Math.max(0, G.sp.y - vh * 0.74);
     var f = clamp((s - f0) / Math.max(120, maxScroll - f0));
-    var cs = [sstep(0.28, 0.42, f) * (1 - sstep(0.72, 0.82, f)), sstep(0.46, 0.60, f), sstep(0.70, 0.84, f)];
-    chips.forEach(function (c, k) {
-      c.style.opacity = (cs[k] || 0).toFixed(3);
-      c.style.transform = 'translateY(' + ((1 - (cs[k] || 0)) * 8).toFixed(1) + 'px)';
-    });
+    if (qrChip) {
+      var chipOpacity = sstep(0.28, 0.42, f) * (1 - sstep(0.72, 0.82, f));
+      qrChip.style.opacity = chipOpacity.toFixed(3);
+      qrChip.style.transform = 'translateY(' + ((1 - chipOpacity) * 8).toFixed(1) + 'px)';
+    }
 
     var paired = f >= 0.90;
     if (dl && paired !== dl.classList.contains('paired')) {

@@ -155,7 +155,6 @@
       <p class="hour" aria-label="9 horas e 12 minutos">09<span>:</span>12</p>
       <h3>Copiou num, está no outro.</h3>
       <p>A área de transferência é uma só: copie um texto ou uma imagem no celular e cole no Mac, ou o contrário. Os códigos de verificação entram sozinhos: chegou o SMS, o Mac já copiou o número e avisa no canto da tela, sem entrar no histórico e saindo da área de transferência em 2 minutos.</p>
-      <span class="ed">celular ↔ Mac · 2FA automático em 2 min</span>
     </div>
     <div class="media dim rv">
       <img src="assets/shots/visao-geral-escuro.webp" data-shot="visao-geral-{t}" width="1100" height="775" alt="Visão geral do masterSync com aviso flutuante de código 2FA copiado (dados de exemplo)" loading="lazy">
@@ -176,7 +175,6 @@
       <div>
         <h3>A foto de agora há pouco, já na galeria do Mac.</h3>
         <p>Tudo, Fotos, Vídeos, Capturas e Favoritas, por dia ou por mês. Atualiza sozinha quando você tira fotos novas.</p>
-        <span class="ed">celular → Mac · sincronização automática opcional</span>
       </div>
     </div>
     <div class="media rv">
@@ -192,7 +190,6 @@
       <p class="hour" aria-label="15 horas e 9 minutos">15<span>:</span>09</p>
       <h3>O SMS chega no Mac. Responda pelo teclado.</h3>
       <p>Leia, receba e responda as mensagens do celular, com nome dos contatos, busca e mensagens novas na hora. No Mac, os SMS ficam só na memória.</p>
-      <span class="ed">celular ↔ Mac · só SMS, sem RCS</span>
     </div>
     <div class="media rv">
       <img src="assets/shots/sms-escuro.webp" data-shot="sms-{t}" width="1100" height="653" alt="Conversa por SMS no app do Mac (dados de exemplo)" loading="lazy">
@@ -207,7 +204,6 @@
       <p class="hour" aria-label="16 horas e 5 minutos">16<span>:</span>05</p>
       <h3>Arraste. O celular recebe em blocos conferidos.</h3>
       <p>Arquivos ou pastas (pastas viram .zip). Cada bloco de até 64 KiB é confirmado por quem recebe e, no fim, o arquivo inteiro é conferido por SHA‑256. Se a rede cair, continua de onde parou.</p>
-      <span class="ed">Mac ↔ celular · até 4 GiB · SHA‑256</span>
     </div>
     <div class="media rv">
       <img src="assets/shots/arquivos-escuro.webp" data-shot="arquivos-{t}" width="1100" height="746" alt="Tela de transferência de arquivos e armazenamento interno do Android no Mac (dados de exemplo)" loading="lazy">
@@ -226,7 +222,6 @@
       <p class="hour" aria-label="18 horas e 30 minutos">18<span>:</span>30</p>
       <h3>O som do celular, nos alto-falantes do Mac.</h3>
       <p>O que está tocando no celular (Spotify, YouTube e outros), com capa, posição, fila e a escolha de onde o som sai.</p>
-      <span class="ed">celular ↔ Mac · controles e áudio no Mac</span>
     </div>
     <div class="player">
       <div class="pl media rv">
@@ -261,7 +256,6 @@
             <text class="rm-t" x="600" y="284">INTERNET</text><text class="rm-t" x="600" y="326">nada sai</text><text class="rm-t" x="600" y="342">por aqui</text></g>
             <g class="late lb"><rect x="58" y="232" width="150" height="26" rx="6"/><text x="68" y="249">Mac · <tspan>masterSync</tspan></text></g>
             <g class="late lb"><rect x="236" y="320" width="160" height="26" rx="6"/><text x="246" y="337"><tspan>roteador</tspan> · Wi‑Fi</text></g>
-            <g class="late lb"><rect x="340" y="660" width="160" height="26" rx="6"/><text x="350" y="677">Android · <tspan>TLS 1.3</tspan></text></g>
           </svg>
         </div>
       </div>
@@ -277,22 +271,6 @@
     <svg id="stageSvg" aria-hidden="true"><path id="branch" stroke-width="1.7" stroke-linecap="round"/></svg>
   </div>
 </section>
-<div class="after">
-  <ul class="layers" aria-label="Camadas da conexão">
-    <li>rede<span>sua Wi‑Fi, sem internet</span></li>
-    <li>descoberta<span>Bonjour (_nexus-sync._tcp)</span></li>
-    <li class="on">cifra<span>TLS 1.3</span></li>
-    <li class="on">identidade<span>certificado fixado pelo QR</span></li>
-    <li>QR de pareamento<span>vale 3 minutos</span></li>
-  </ul>
-  <div class="facts">
-    <div><h3>Sem conta</h3><p>Nenhum cadastro, nenhum login. Internet só para baixar o app.</p></div>
-    <div><h3>Certificado fixado</h3><p>O celular reconhece o Mac pela impressão digital do certificado, não pelo endereço IP.</p></div>
-    <div><h3>SMS só na memória</h3><p>Mensagens não são gravadas em disco no Mac. Notificações secretas não são espelhadas.</p></div>
-    <div><h3>Tudo opcional</h3><p>Cada recurso começa desligado e pode ser desligado a qualquer hora, nos dois lados.</p></div>
-  </div>
-</div>
-
 <section class="rec" id="recursos" aria-labelledby="rec-t">
   <h2 id="rec-t">Tudo o que passa <span>pelo fio.</span></h2>
   <p class="intro">Todos os recursos funcionam diretamente entre o aplicativo do Android e o do Mac na rede local. Escolha uma categoria ou pesquise para ver os requisitos de cada um.</p>
@@ -394,22 +372,17 @@
   <div class="ends">
     <div class="end" id="endMac">
       <span class="chip" id="c1" aria-hidden="true"><span class="qr"><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i></span>QR gerado · vale 3 min</span>
-      <span class="chip" id="c3" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pixel 9 Pro autorizado</span>
       <h3>Mac</h3><p>macOS 14 ou mais novo. Abra o DMG e arraste o masterSync para Aplicativos.</p>
       <a class="btn f" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-macOS.dmg" rel="noopener">Baixar para Mac</a>
-      <p class="usb">Na primeira vez, clique com o botão direito no app e escolha Abrir: ele usa assinatura local, sem notarização da Apple.</p>
     </div>
     <div class="end" id="endAndroid">
-      <span class="chip" id="c2" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg>QR lido · certificado conferido</span>
       <h3>Android</h3><p>Android 10 ou mais novo. Instale o app no celular e escaneie o QR exibido pelo Mac.</p>
       <a class="btn g" href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener">Baixar para Android</a>
-      <p class="usb">Inclui notificações, SMS, códigos 2FA, fotos, arquivos, área de transferência, player e controle de tela. O controle remoto e a captura contínua da área de transferência usam depuração sem fio (Android 11+).</p>
     </div>
   </div>
 </section>
 </main>
 <footer class="foot">
-  <span>masterSync · Sem conta. Sem nuvem. Sem servidor. <span class="note">Capturas do app com dados de exemplo.</span></span>
   <nav aria-label="Links do projeto">
     <a href="https://github.com/masterCorehub/masterSync/blob/main/docs/GUIA-DE-USO.md" rel="noopener">Guia de uso</a>
     <a href="https://github.com/masterCorehub/masterSync/blob/main/docs/PROTOCOLO.md" rel="noopener">Protocolo</a>
