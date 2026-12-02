@@ -9,3 +9,5 @@ local.properties
 dist/
 
 .superpowers/
+
+.impeccable/
