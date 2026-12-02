@@ -79,16 +79,19 @@ struct GalleryBrowser: View {
                     side.frame(width: 156, alignment: .leading)
                         .overlay(alignment: .trailing) { Rectangle().fill(palette.line).frame(width: 1) }
                 }
-                VStack(alignment: .leading, spacing: 14) {
-                    if !selection.isEmpty { selectionBar }
-                    status
-                    grid
-                    if gallery.more && !favoritesOnly {
-                        Button("Mais itens") { gallery.page() }
-                            .buttonStyle(NexusPillStyle(compact: true)).disabled(gallery.loading)
+                SnapshotAwareScroll {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !selection.isEmpty { selectionBar }
+                        status
+                        grid
+                        if gallery.more && !favoritesOnly {
+                            Button("Mais itens") { gallery.page() }
+                                .buttonStyle(NexusPillStyle(compact: true)).disabled(gallery.loading)
+                        }
                     }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 if width >= 1080 {
                     inspector.frame(width: 174, alignment: .leading)
@@ -144,7 +147,7 @@ struct GalleryBrowser: View {
             HStack(spacing: 10) {
                 if !sideBySide {
                     Button { showAlbums.toggle() } label: { Label("Álbuns", systemImage: "folder") }
-                        .popover(isPresented: $showAlbums) { side.frame(width: 220) }
+                        .popover(isPresented: $showAlbums) { side.frame(width: 220).frame(maxHeight: 320) }
                 }
                 TextField("Buscar por nome", text: searchText)
                     .textFieldStyle(.roundedBorder)
@@ -421,31 +424,38 @@ struct GalleryBrowser: View {
     // MARK: Side column
 
     private var side: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Álbuns").font(.system(size: 13, weight: .bold))
-                    .accessibilityAddTraits(.isHeader).padding(.bottom, 6)
-                albumRow("Todos", icon: "photo.on.rectangle", selected: gallery.filters.album.isEmpty && !favoritesOnly) {
-                    favoritesOnly = false
-                    gallery.filters.album = ""
-                    showAlbums = false
-                }
-                albumRow("Favoritas", icon: "heart", selected: favoritesOnly) {
-                    favoritesOnly = true
-                    showAlbums = false
-                }
-                ForEach(gallery.albums) { album in
-                    albumRow(album.name, icon: album.id == screenshotsAlbumID ? "camera.viewfinder" : "folder",
-                             selected: gallery.filters.album == album.id && !favoritesOnly) {
+        VStack(alignment: .leading, spacing: 0) {
+            // Keep the heading above the scrollable rows in both the sidebar and popover.
+            Text("Álbuns").font(.system(size: 13, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 10)
+            SnapshotAwareScroll {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    albumRow("Todos", icon: "photo.on.rectangle", selected: gallery.filters.album.isEmpty && !favoritesOnly) {
                         favoritesOnly = false
-                        gallery.filters.album = album.id
+                        gallery.filters.album = ""
                         showAlbums = false
                     }
+                    albumRow("Favoritas", icon: "heart", selected: favoritesOnly) {
+                        favoritesOnly = true
+                        showAlbums = false
+                    }
+                    ForEach(gallery.albums) { album in
+                        albumRow(album.name, icon: album.id == screenshotsAlbumID ? "camera.viewfinder" : "folder",
+                                 selected: gallery.filters.album == album.id && !favoritesOnly) {
+                            favoritesOnly = false
+                            gallery.filters.album = album.id
+                            showAlbums = false
+                        }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.bottom, 12)
+                .background(alignment: .topLeading) {
+                    AlbumScrollbar().frame(width: 0, height: 0).accessibilityHidden(true)
                 }
             }
-            .padding(12)
+            .scrollIndicators(.visible, axes: .vertical)
         }
-        .frame(maxHeight: 320)
     }
 
     private var inspector: some View {
@@ -500,5 +510,35 @@ struct GalleryBrowser: View {
             }
             LibraryDatePicker(selection: $grouping).disabled(gallery.filters.order == .name)
         }.padding(16).frame(width: 300)
+    }
+}
+
+/// Keeps the album list's native scrollbar visible even when macOS prefers fading overlay scrollers.
+private struct AlbumScrollbar: NSViewRepresentable {
+    final class Host: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            installScrollbar()
+        }
+
+        func installScrollbar() {
+            guard let scrollView = enclosingScrollView else { return }
+            if !(scrollView.verticalScroller is Scroller) {
+                let scrollbar = Scroller()
+                scrollbar.controlSize = .small
+                scrollView.verticalScroller = scrollbar
+            }
+            scrollView.scrollerStyle = .legacy
+            // The bar stays visible at rest, but only when the rows overflow.
+            scrollView.autohidesScrollers = true
+        }
+    }
+
+    private final class Scroller: NSScroller {}
+
+    func makeNSView(context: Context) -> Host { Host() }
+
+    func updateNSView(_ view: Host, context: Context) {
+        view.installScrollbar()
     }
 }

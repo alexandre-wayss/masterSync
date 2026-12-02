@@ -537,6 +537,7 @@
       setStatus: function (s) { state.status = s; schedule(); },
       setMaterial: function (m) { state.material = m; schedule(); },
       setMorph: function (v) { state.morph = clamp(v, 0, 1); schedule(); },
+      setLoomProgress: function () {},
       setMorphStyle: function (m) { state.morphStyle = m; schedule(); },
       setReducedMotion: function (r) { state.reduced = !!r; schedule(); },
       resetOrbit: function () { dragAngle = [0, 0]; hover = [0, 0]; schedule(); },

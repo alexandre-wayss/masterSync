@@ -97,6 +97,9 @@
         <div class="lid"><div class="scr"><div class="shot rv" id="heroShot">
           <img id="macImg" src="assets/shots/visao-geral-escuro.webp" data-shot="visao-geral-{t}" width="1100" height="775" alt="O app masterSync no Mac mostrando a visão geral: controles rápidos, notificações do celular e fotos recentes (dados de exemplo)" fetchpriority="high">
           <canvas class="gl" aria-hidden="true"></canvas><i class="bloom"></i>
+          <div class="mac-sculp-stage" aria-hidden="true">
+            <div class="sculp-host mac-sculp-3d" id="macSculpture"><canvas></canvas></div>
+          </div>
           <div class="mac-live" id="macLiveOverlay" aria-hidden="true">
             <div class="ml-card" data-card="notice">
               <div class="ml-hd"><span class="ml-ic">W</span><div><b>Rafa · WhatsApp</b><small>Notificação do Android · agora</small></div><span class="ml-badge green">TLS 1.3</span></div>
@@ -122,12 +125,11 @@
         <div class="base" id="macBase"></div>
         <div class="floor"></div>
       </div>
-      <div class="sculp-host showcase-sculp" id="showcaseSculpture" role="img" aria-label="Símbolo metálico 3D do masterSync animando a transferência entre Android e Mac"><canvas></canvas></div>
       <div class="demo-flyer" id="demoFlyer" aria-hidden="true"><span class="df-ic"></span><span class="df-tx"><b></b><small></small></span><em>TLS 1.3</em></div>
       <div class="px" aria-hidden="true"><div class="in"><div class="s">
         <i class="cam"></i><div class="sb"><span>08:47</span><svg width="16" height="9" viewBox="0 0 16 9" aria-hidden="true"><rect x=".5" y=".5" width="13" height="8" rx="2" fill="none" stroke="currentColor"/><rect x="2" y="2" width="9" height="5" rx="1" fill="currentColor"/><path d="M15 3v3" stroke="currentColor"/></svg></div>
         <div class="px-top"><span>masterSync</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
-        <div class="px-sculp"><img src="assets/brand/escultura-render-transparent.png" alt="" width="88" height="70"></div>
+        <div class="px-sculp"><div class="sculp-host px-sculp-3d" id="phoneSculpture"><canvas></canvas></div></div>
         <div class="px-head"><b>Conectado</b><span>ao MacBook Pro</span></div>
         <div class="px-status"><i></i>Rede local · 8 recursos ligados</div>
         <div class="phone-live" id="phoneLiveEvent"></div>
@@ -379,22 +381,25 @@
 </section>
 
 <section class="dl" id="baixar" aria-labelledby="dl-t">
+  <svg class="bridge-wire" id="bridgeWire" aria-hidden="true"></svg>
+  <div class="dl-loom" id="dlLoom">
+    <div class="dl-loom-stage" aria-hidden="true">
+      <div class="sculp-host bridge-sculp" id="bridgeSculpture"><canvas></canvas></div>
+    </div>
+    <p class="dl-thesis" id="dlThesis">Dois sistemas. <span>Uma conexão.</span></p>
+  </div>
   <h2 id="dl-t">Um app em cada ponta do fio.</h2>
   <p class="pair" id="pair">Pareamento por QR: o Mac gera, o Android lê, você autoriza. <b>Uma vez só.</b></p>
-  <div class="fin-sculp-wrap">
-    <div class="sculp-host fin-sculp" id="finaleSculpture" role="img" aria-label="Escultura metálica em Three.js do masterSync reunindo suas duas peças no pareamento"><canvas></canvas></div>
-    <span class="fin-sculp-cap">Reconexão · As duas pontas se unem pelo QR</span>
-  </div>
   <i class="node split" id="split" aria-hidden="true"></i>
   <div class="ends">
-    <div class="end">
+    <div class="end" id="endMac">
       <span class="chip" id="c1" aria-hidden="true"><span class="qr"><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i></span>QR gerado · vale 3 min</span>
       <span class="chip" id="c3" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Pixel 9 Pro autorizado</span>
       <h3>Mac</h3><p>macOS 14 ou mais novo. Abra o DMG e arraste o masterSync para Aplicativos.</p>
       <a class="btn f" href="https://github.com/masterCorehub/masterSync/releases/latest/download/MasterSync-macOS.dmg" rel="noopener">Baixar para Mac</a>
       <p class="usb">Na primeira vez, clique com o botão direito no app e escolha Abrir: ele usa assinatura local, sem notarização da Apple.</p>
     </div>
-    <div class="end">
+    <div class="end" id="endAndroid">
       <span class="chip" id="c2" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg>QR lido · certificado conferido</span>
       <h3>Android</h3><p>Android 10 ou mais novo. Instale o app no celular e escaneie o QR exibido pelo Mac.</p>
       <a class="btn g" href="https://github.com/masterCorehub/masterSync/releases/latest" rel="noopener">Baixar para Android</a>

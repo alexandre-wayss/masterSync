@@ -46,6 +46,13 @@ final class ShellRenderTests: XCTestCase {
         }
     }
 
+    func testLaunchAtLoginSettingRendersInBothSchemes() throws {
+        for scheme in [ColorScheme.dark, .light] {
+            _ = try render(LaunchAtLoginSetting().toggleStyle(UtilityToggleStyle()).padding(14),
+                           name: "iniciar-com-o-mac", scheme: scheme, width: 385, height: 95)
+        }
+    }
+
     func testSidebarRendersInBothSchemes() throws {
         let model = NexusModel()
         for scheme in [ColorScheme.dark, .light] {

@@ -103,16 +103,20 @@
   var walls = $('.walls', camera), lates = $$('.late', camera), wifi = $('.wifi', camera), furn = $('.furn', camera), inet = $('.inet', camera);
   var cipherRows = $$('#cipher > div'), ct = $('#ct'), ctBase = ct ? ct.textContent : '';
   var split = $('#split'), dl = $('#baixar'), pair = $('#pair');
+  var dlLoom = $('#dlLoom'), dlThesis = $('#dlThesis'), bridgeWire = $('#bridgeWire');
+  var endMac = $('#endMac'), endAndroid = $('#endAndroid');
   var chips = [$('#c1'), $('#c2'), $('#c3')].filter(Boolean);
   var progBar = $('.prog');
 
   // Three.js Sculptures (mounted as soon as sculpture-three.js module is ready)
   var heroSculpEl = $('#heroSculpture');
-  var showcaseSculpEl = $('#showcaseSculpture');
-  var finSculpEl = $('#finaleSculpture');
+  var phoneSculpEl = $('#phoneSculpture');
+  var macSculpEl = $('#macSculpture');
+  var bridgeSculpEl = $('#bridgeSculpture');
   var heroSculp = null;
-  var showcaseSculp = null;
-  var finSculp = null;
+  var phoneSculp = null;
+  var macSculp = null;
+  var bridgeSculp = null;
 
   var heroCycleEl = $('#heroCycleStatus');
   function updateCyclePhase(phase) {
@@ -136,30 +140,45 @@
         autoCycle: true,
         onPhaseChange: updateCyclePhase,
         scale: PROPOSAL === 'C' ? 0.52 : 0.56,
-        cameraZ: 6.4
+        cameraZ: 7.0
       });
     }
-    if (showcaseSculpEl && !showcaseSculp) {
-      showcaseSculp = factory(showcaseSculpEl, {
+    if (phoneSculpEl && !phoneSculp) {
+      phoneSculp = factory(phoneSculpEl, {
         theme: theme(),
         status: 'connected',
         material: 'chrome',
         morphStyle: PROPOSAL,
         reduced: reduced,
         autoCycle: false,
-        scale: 0.46,
-        cameraZ: 5.2
+        scale: 0.50,
+        cameraZ: 5.0
       });
     }
-    if (finSculpEl && !finSculp) {
-      finSculp = factory(finSculpEl, {
+    if (macSculpEl && !macSculp) {
+      macSculp = factory(macSculpEl, {
         theme: theme(),
-        status: 'disconnected',
+        status: 'connected',
         material: 'chrome',
         morphStyle: PROPOSAL,
         reduced: reduced,
-        scale: 0.48,
-        cameraZ: 5.8
+        autoCycle: false,
+        scale: 0.54,
+        cameraZ: 5.2
+      });
+    }
+    if (bridgeSculpEl && !bridgeSculp) {
+      bridgeSculp = factory(bridgeSculpEl, {
+        theme: theme(),
+        status: 'connected',
+        material: 'chrome',
+        morphStyle: PROPOSAL,
+        reduced: reduced,
+        loomMode: true,
+        loomProgress: reduced ? 1 : 0,
+        orbit: true,
+        scale: 0.66,
+        cameraZ: 6.2
       });
     }
   }
@@ -167,8 +186,9 @@
   window.addEventListener('mastersync:sculpture-ready', function () {
     // Replace fallback if Three.js module finished loading after initial DOM pass
     if (heroSculp && !heroSculp.isThree) { heroSculp.destroy(); heroSculp = null; }
-    if (showcaseSculp && !showcaseSculp.isThree) { showcaseSculp.destroy(); showcaseSculp = null; }
-    if (finSculp && !finSculp.isThree) { finSculp.destroy(); finSculp = null; }
+    if (phoneSculp && !phoneSculp.isThree) { phoneSculp.destroy(); phoneSculp = null; }
+    if (macSculp && !macSculp.isThree) { macSculp.destroy(); macSculp = null; }
+    if (bridgeSculp && !bridgeSculp.isThree) { bridgeSculp.destroy(); bridgeSculp = null; }
     initSculptures();
   });
 
@@ -336,12 +356,15 @@
     add(pTop, pBot, 'front', false, 'line');
     var dBot = segs[segs.length - 1].start + segs[segs.length - 1].len;
 
+    var dlBox = dl ? P(dl) : { l: 0, t: privTop + privH + 400, w: W, h: 600 };
+    var endsEl = $('.ends', dl);
+    var endsBox = endsEl ? P(endsEl) : null;
     if (split && dl) {
-      var finWrap = $('.fin-sculp-wrap');
-      if (finWrap) split.style.top = Math.max(40, P(finWrap).y - P(dl).t - 5) + 'px';
+      split.style.top = (endsBox ? Math.max(40, endsBox.t - dlBox.t - 6) : Math.max(40, P(pair).y - dlBox.t + 26)) + 'px';
     }
-    var sp = split ? P(split) : { x: gutX, y: P(dl).t + 160 };
-    add(pBot, sp, 'front', false, 'spine');
+    var loomEntry = { x: gutX, y: dlBox.t + (mobile() ? 22 : 30) };
+    var sp = split ? P(split) : { x: gutX, y: dlBox.t + 160 };
+    add(pBot, loomEntry, 'front', false, 'spine');
     var total = segs[segs.length - 1].start + segs[segs.length - 1].len;
 
     holds.forEach(function (h) { h.d = h.type === 'dock' ? h.st.dockD : h.st.srcD; });
@@ -350,7 +373,7 @@
     holds.forEach(function (h) { h.s = h.y - vh * 0.55; K.push({ s: h.s, d: h.d, hold: h }); });
     K.push({ s: privTop - vh * 0.55, d: dTop });
     K.push({ s: privTop + privH - vh * 0.55, d: dBot });
-    K.push({ s: sp.y - vh * 0.62, d: total });
+    K.push({ s: Math.max(privTop + privH - vh * 0.55 + 80, dlBox.t - vh * 0.80), d: total });
     for (var k = 1; k < K.length; k++) if (K[k].s < K[k - 1].s + 80) K[k].s = K[k - 1].s + 80;
     holds.forEach(function (h) {
       var i = K.indexOf(K.filter(function (q) { return q.hold === h; })[0]);
@@ -381,10 +404,109 @@
     var mBtn = ends2[0] ? $('.btn', ends2[0]) : null;
     var aBtn = ends2[1] ? $('.btn', ends2[1]) : null;
 
+    var loomData = null;
+    if (bridgeWire && dl) {
+      bridgeWire.innerHTML = '';
+      bridgeWire.setAttribute('viewBox', '0 0 ' + Math.max(1, dlBox.w).toFixed(1) + ' ' + Math.max(1, dlBox.h).toFixed(1));
+      var defs = svgEl('defs', {}, bridgeWire);
+      var gradHi = svgEl('linearGradient', { id: 'bwGradHi', x1: '0%', y1: '0%', x2: '100%', y2: '15%' }, defs);
+      svgEl('stop', { offset: '0%', style: 'stop-color:var(--thread);stop-opacity:0.95' }, gradHi);
+      svgEl('stop', { offset: '55%', style: 'stop-color:var(--thread);stop-opacity:0.65' }, gradHi);
+      svgEl('stop', { offset: '100%', style: 'stop-color:var(--muted);stop-opacity:0.25' }, gradHi);
+
+      var gradMid = svgEl('linearGradient', { id: 'bwGradMid', x1: '0%', y1: '0%', x2: '100%', y2: '15%' }, defs);
+      svgEl('stop', { offset: '0%', style: 'stop-color:var(--muted);stop-opacity:0.72' }, gradMid);
+      svgEl('stop', { offset: '100%', style: 'stop-color:var(--faint);stop-opacity:0.16' }, gradMid);
+
+      var gradOut = svgEl('linearGradient', { id: 'bwGradOut', x1: '0%', y1: '0%', x2: '100%', y2: '0%' }, defs);
+      svgEl('stop', { offset: '0%', style: 'stop-color:var(--thread);stop-opacity:0.88' }, gradOut);
+      svgEl('stop', { offset: '100%', style: 'stop-color:var(--muted);stop-opacity:0.55' }, gradOut);
+
+      var scBox = bridgeSculpEl ? P(bridgeSculpEl) : { l: dlBox.l + 120, t: dlBox.t + 24, w: 320, h: 200, x: dlBox.l + 280, y: dlBox.t + 124 };
+      var ex = gutX - dlBox.l;
+      var ey = loomEntry.y - dlBox.t;
+      var sx = scBox.x - dlBox.l;
+      var sy = scBox.y - dlBox.t;
+      var spY = sp.y - dlBox.t;
+
+      var filGroup = svgEl('g', {}, bridgeWire);
+      var filaments = [];
+      for (var fi = 0; fi < 18; fi++) {
+        var u = (fi / 17) * 2 - 1;
+        var tier = fi % 3;
+        var tx = sx - scBox.w * (0.14 + (1 - Math.abs(u)) * 0.08 + tier * 0.03);
+        var ty = sy + u * scBox.h * 0.42;
+        var c1x = ex + scBox.w * (0.10 + (1 - Math.abs(u)) * 0.08);
+        var c1y = ey + u * (mobile() ? 16 : 26);
+        var c2x = tx - scBox.w * (0.20 + tier * 0.05);
+        var c2y = ty + Math.sin(u * 2.4) * (mobile() ? 12 : 22);
+        var fd = 'M' + ex.toFixed(1) + ' ' + ey.toFixed(1) + ' C ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + tx.toFixed(1) + ' ' + ty.toFixed(1);
+        var fp = svgEl('path', {
+          d: fd,
+          class: 'bw-fil',
+          stroke: tier === 2 ? 'url(#bwGradMid)' : 'url(#bwGradHi)',
+          'stroke-width': tier === 0 ? '1.3' : tier === 1 ? '0.95' : '0.68',
+          opacity: '0'
+        }, filGroup);
+        var flen = fp.getTotalLength();
+        fp.setAttribute('stroke-dasharray', flen + ' ' + flen);
+        fp.setAttribute('stroke-dashoffset', flen);
+        filaments.push({
+          el: fp,
+          len: flen,
+          lag: (fi / 17) * 0.16 + hash(fi * 13) * 0.06,
+          opMax: tier === 0 ? 0.90 : tier === 1 ? 0.56 : 0.30,
+          opSettle: tier === 0 ? 0.46 : tier === 1 ? 0.24 : 0.12
+        });
+      }
+
+      var ox = sx - scBox.w * 0.14;
+      var oy = sy + scBox.h * 0.28;
+      var exitD = 'M' + ox.toFixed(1) + ' ' + oy.toFixed(1) + ' C ' + ox.toFixed(1) + ' ' + (oy + 48).toFixed(1) + ', ' + ex.toFixed(1) + ' ' + Math.max(oy + 24, spY - 58).toFixed(1) + ', ' + ex.toFixed(1) + ' ' + spY.toFixed(1);
+      var exitPath = svgEl('path', { d: exitD, class: 'bw-branch', stroke: 'var(--thread)', 'stroke-width': '1.45', opacity: '0' }, bridgeWire);
+      var exitLen = exitPath.getTotalLength();
+      exitPath.setAttribute('stroke-dasharray', exitLen + ' ' + exitLen);
+      exitPath.setAttribute('stroke-dashoffset', exitLen);
+
+      var mBox = endMac ? P(endMac) : ends2[0] ? P(ends2[0]) : null;
+      var aBox = endAndroid ? P(endAndroid) : ends2[1] ? P(ends2[1]) : null;
+      var macBranch = null, andBranch = null, macLen = 0, andLen = 0, macDot = null, andDot = null;
+      if (mBox && aBox) {
+        var mx = mBox.l - dlBox.l + (mobile() ? 22 : 24);
+        var my = mBox.t - dlBox.t;
+        var ax = aBox.l - dlBox.l + (mobile() ? 22 : 24);
+        var ay = aBox.t - dlBox.t;
+        var macD = 'M' + ex.toFixed(1) + ' ' + spY.toFixed(1) + ' C ' + ex.toFixed(1) + ' ' + my.toFixed(1) + ', ' + (ex + 20).toFixed(1) + ' ' + my.toFixed(1) + ', ' + mx.toFixed(1) + ' ' + my.toFixed(1);
+        var andD = Math.abs(ay - my) < 20
+          ? 'M' + ex.toFixed(1) + ' ' + spY.toFixed(1) + ' C ' + (ex + 42).toFixed(1) + ' ' + (my - 5).toFixed(1) + ', ' + (ax - 88).toFixed(1) + ' ' + (ay - 5).toFixed(1) + ', ' + ax.toFixed(1) + ' ' + ay.toFixed(1)
+          : 'M' + ex.toFixed(1) + ' ' + spY.toFixed(1) + ' C ' + ex.toFixed(1) + ' ' + (spY + (ay - spY) * 0.55).toFixed(1) + ', ' + ex.toFixed(1) + ' ' + ay.toFixed(1) + ', ' + ax.toFixed(1) + ' ' + ay.toFixed(1);
+
+        macBranch = svgEl('path', { d: macD, class: 'bw-branch', stroke: 'url(#bwGradOut)', 'stroke-width': '1.35', opacity: '0' }, bridgeWire);
+        andBranch = svgEl('path', { d: andD, class: 'bw-branch', stroke: 'url(#bwGradOut)', 'stroke-width': '1.35', opacity: '0' }, bridgeWire);
+        macLen = macBranch.getTotalLength();
+        andLen = andBranch.getTotalLength();
+        macBranch.setAttribute('stroke-dasharray', macLen + ' ' + macLen);
+        macBranch.setAttribute('stroke-dashoffset', macLen);
+        andBranch.setAttribute('stroke-dasharray', andLen + ' ' + andLen);
+        andBranch.setAttribute('stroke-dashoffset', andLen);
+
+        macDot = svgEl('circle', { cx: mx.toFixed(1), cy: my.toFixed(1), r: '3.5', class: 'bw-dot', fill: 'var(--thread)', opacity: '0' }, bridgeWire);
+        andDot = svgEl('circle', { cx: ax.toFixed(1), cy: ay.toFixed(1), r: '3.5', class: 'bw-dot', fill: 'var(--thread)', opacity: '0' }, bridgeWire);
+      }
+
+      loomData = {
+        filaments: filaments,
+        exitPath: exitPath, exitLen: exitLen,
+        macBranch: macBranch, macLen: macLen, macDot: macDot,
+        andBranch: andBranch, andLen: andLen, andDot: andDot
+      };
+    }
+
     G = {
       segs: segs, holds: holds, K: K, total: total, ends: ends,
       dots: dots, sp: sp, pm: mBtn ? P(mBtn, 0.5, 0.5) : sp, pa: aBtn ? P(aBtn, 0.5, 0.5) : sp,
-      stg: stg, vh: vh, H: H, gutX: gutX, catNodes: catNodes, dayTop: dayTop
+      stg: stg, vh: vh, H: H, gutX: gutX, catNodes: catNodes, dayTop: dayTop,
+      loomTop: dlBox.t, loom: loomData
     };
     $$('.rv').forEach(function (m) { m._diag = Math.hypot(m.offsetWidth, m.offsetHeight); });
     G.heroDiag = heroShot ? heroShot._diag : 900;
@@ -548,9 +670,9 @@
     }
 
     setLandedCard('');
-    if (showcaseSculp) {
-      if (typeof showcaseSculp.triggerSend === 'function') showcaseSculp.triggerSend(heroKey);
-      else showcaseSculp.pulse();
+    if (phoneSculp) {
+      if (typeof phoneSculp.triggerSend === 'function') phoneSculp.triggerSend(heroKey);
+      else phoneSculp.pulse();
     }
     if (st) st.innerHTML = '<span class="sig-dot blue" aria-hidden="true"></span>' + h.stStart + ' · <b>TLS 1.3</b>';
 
@@ -589,6 +711,14 @@
         { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(0.9)', opacity: 0 }
       ], { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }, 420));
+
+    // Receive beat: animate the MacBook app screen sculpture as the packet arrives
+    demoTimers.push(setTimeout(function () {
+      if (macSculp) {
+        if (typeof macSculp.triggerSend === 'function') macSculp.triggerSend(heroKey);
+        else macSculp.pulse();
+      }
+    }, 460));
 
     // Stage 3: Land on MacBook overlay + confirmation status
     demoTimers.push(setTimeout(function () {
@@ -670,8 +800,9 @@
       if (im.getAttribute('src') !== src) im.src = src;
     });
     if (heroSculp) heroSculp.setTheme(next);
-    if (showcaseSculp) showcaseSculp.setTheme(next);
-    if (finSculp) finSculp.setTheme(next);
+    if (phoneSculp) phoneSculp.setTheme(next);
+    if (macSculp) macSculp.setTheme(next);
+    if (bridgeSculp) bridgeSculp.setTheme(next);
     observeGlyphs();
   }
 
@@ -690,8 +821,9 @@
       reduced = !!e.data.reduced;
       doc.classList.toggle('rm', reduced);
       if (heroSculp) heroSculp.setReducedMotion(reduced);
-      if (showcaseSculp) showcaseSculp.setReducedMotion(reduced);
-      if (finSculp) finSculp.setReducedMotion(reduced);
+      if (phoneSculp) phoneSculp.setReducedMotion(reduced);
+      if (macSculp) macSculp.setReducedMotion(reduced);
+      if (bridgeSculp) bridgeSculp.setReducedMotion(reduced);
       boot();
     }
   });
@@ -902,7 +1034,55 @@
       G.privPrev = q;
     }
 
-    // Chapter 6: Finale — clean reconnection on the Three.js sculpture + QR chips (NO lines crossing download buttons)
+    // Chapter 6: Transition Loom (18 metallic filaments -> 3D Sculpture -> Mac & Android endpoints) + Pairing
+    var loomStart = Math.max(0, G.loomTop - vh * 0.92);
+    var loomEnd = Math.max(loomStart + 180, Math.min(maxScroll - 12, G.loomTop - vh * 0.24));
+    var loomP = clamp((s - loomStart) / ((loomEnd - loomStart) || 1), 0, 1);
+
+    if (bridgeSculp && typeof bridgeSculp.setLoomProgress === 'function') {
+      bridgeSculp.setLoomProgress(loomP);
+    }
+
+    if (dlThesis) {
+      var tp = sstep(0.18, 0.72, loomP);
+      dlThesis.style.opacity = lerp(0.45, 1, tp).toFixed(3);
+      dlThesis.style.transform = 'translateY(' + ((1 - tp) * 10).toFixed(1) + 'px)';
+    }
+
+    var ld = G.loom;
+    if (ld) {
+      for (var fi = 0; fi < ld.filaments.length; fi++) {
+        var fObj = ld.filaments[fi];
+        var drawP = clamp((loomP - fObj.lag) / 0.42, 0, 1);
+        var settleFade = sstep(0.60, 0.94, loomP);
+        fObj.el.setAttribute('stroke-dashoffset', (fObj.len * (1 - ease(drawP))).toFixed(1));
+        fObj.el.setAttribute('opacity', (drawP > 0 ? lerp(fObj.opMax, fObj.opSettle, settleFade) * sstep(0, 0.14, drawP) : 0).toFixed(3));
+      }
+      if (ld.exitPath) {
+        var exP = ease(clamp((loomP - 0.56) / 0.22, 0, 1));
+        ld.exitPath.setAttribute('stroke-dashoffset', (ld.exitLen * (1 - exP)).toFixed(1));
+        ld.exitPath.setAttribute('opacity', exP > 0 ? (0.4 + 0.55 * exP).toFixed(3) : '0');
+      }
+      if (ld.macBranch && ld.andBranch) {
+        var brP = ease(clamp((loomP - 0.74) / 0.22, 0, 1));
+        ld.macBranch.setAttribute('stroke-dashoffset', (ld.macLen * (1 - brP)).toFixed(1));
+        ld.andBranch.setAttribute('stroke-dashoffset', (ld.andLen * (1 - brP)).toFixed(1));
+        var brOp = brP > 0 ? (0.45 + 0.5 * brP).toFixed(3) : '0';
+        ld.macBranch.setAttribute('opacity', brOp);
+        ld.andBranch.setAttribute('opacity', brOp);
+        var dotOn = loomP >= 0.90;
+        var dotColor = dotOn ? 'var(--sig-green)' : 'var(--thread)';
+        if (ld.macDot) {
+          ld.macDot.setAttribute('opacity', brP > 0.85 ? '1' : '0');
+          ld.macDot.setAttribute('fill', dotColor);
+        }
+        if (ld.andDot) {
+          ld.andDot.setAttribute('opacity', brP > 0.85 ? '1' : '0');
+          ld.andDot.setAttribute('fill', dotColor);
+        }
+      }
+    }
+
     var f0 = Math.max(0, G.sp.y - vh * 0.74);
     var f = clamp((s - f0) / Math.max(120, maxScroll - f0));
     var cs = [sstep(0.28, 0.42, f) * (1 - sstep(0.72, 0.82, f)), sstep(0.46, 0.60, f), sstep(0.70, 0.84, f)];
@@ -911,15 +1091,9 @@
       c.style.transform = 'translateY(' + ((1 - (cs[k] || 0)) * 8).toFixed(1) + 'px)';
     });
 
-    if (finSculp) {
-      var finStatus = f < 0.30 ? 'disconnected' : f < 0.68 ? 'connecting' : f < 0.90 ? 'transferring' : 'connected';
-      finSculp.setStatus(finStatus);
-    }
-
     var paired = f >= 0.90;
     if (dl && paired !== dl.classList.contains('paired')) {
       dl.classList.toggle('paired', paired);
-      if (paired && down && finSculp) finSculp.pulse();
     }
 
     if (pair) {
@@ -943,8 +1117,31 @@
   function renderStatic() {
     if (!G) return;
     if (heroSculp) { heroSculp.setMorph(0); heroSculp.setStatus('connected'); }
-    if (showcaseSculp) { showcaseSculp.setMorph(0); showcaseSculp.setStatus('connected'); }
-    if (finSculp) { finSculp.setMorph(0); finSculp.setStatus('connected'); }
+    if (phoneSculp) { phoneSculp.setMorph(0); phoneSculp.setStatus('connected'); }
+    if (macSculp) { macSculp.setMorph(0); macSculp.setStatus('connected'); }
+    if (bridgeSculp && typeof bridgeSculp.setLoomProgress === 'function') bridgeSculp.setLoomProgress(1);
+    if (dlThesis) { dlThesis.style.opacity = ''; dlThesis.style.transform = ''; }
+    var ld = G.loom;
+    if (ld) {
+      ld.filaments.forEach(function (fObj) {
+        fObj.el.setAttribute('stroke-dashoffset', '0');
+        fObj.el.setAttribute('opacity', fObj.opSettle.toFixed(2));
+      });
+      if (ld.exitPath) {
+        ld.exitPath.setAttribute('stroke-dashoffset', '0');
+        ld.exitPath.setAttribute('opacity', '0.85');
+      }
+      if (ld.macBranch) {
+        ld.macBranch.setAttribute('stroke-dashoffset', '0');
+        ld.macBranch.setAttribute('opacity', '0.9');
+      }
+      if (ld.andBranch) {
+        ld.andBranch.setAttribute('stroke-dashoffset', '0');
+        ld.andBranch.setAttribute('opacity', '0.9');
+      }
+      if (ld.macDot) { ld.macDot.setAttribute('opacity', '1'); ld.macDot.setAttribute('fill', 'var(--sig-green)'); }
+      if (ld.andDot) { ld.andDot.setAttribute('opacity', '1'); ld.andDot.setAttribute('fill', 'var(--sig-green)'); }
+    }
     G.segs.forEach(function (sg) {
       sg.lit.setAttribute('stroke-dashoffset', 0);
       sg.halo.setAttribute('stroke-dashoffset', 0);
@@ -1009,8 +1206,9 @@
     reduced = e.matches;
     doc.classList.toggle('rm', reduced);
     if (heroSculp) heroSculp.setReducedMotion(reduced);
-    if (showcaseSculp) showcaseSculp.setReducedMotion(reduced);
-    if (finSculp) finSculp.setReducedMotion(reduced);
+    if (phoneSculp) phoneSculp.setReducedMotion(reduced);
+    if (macSculp) macSculp.setReducedMotion(reduced);
+    if (bridgeSculp) bridgeSculp.setReducedMotion(reduced);
     boot();
   });
 

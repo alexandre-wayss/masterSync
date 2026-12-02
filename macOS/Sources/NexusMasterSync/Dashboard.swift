@@ -87,6 +87,8 @@ struct Dashboard: View {
                             .padding(.bottom, 26)
                     } else if model.section == .overview {
                         fixedOverview
+                    } else if model.section == .gallery && model.canBrowseGallery {
+                        galleryViewport
                     } else if model.section == .remote {
                         remote
                     } else {
@@ -290,20 +292,14 @@ struct Dashboard: View {
             ScrollViewReader { _ in
                 SnapshotAwareScroll {
                     VStack(alignment: .leading, spacing: 20) {
-                        if let problem = model.problem ?? model.networkProblem {
-                            Label(problem, systemImage: "exclamationmark.circle")
-                                .foregroundStyle(palette.accent)
-                                .padding(12)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .nexusPanel(palette, radius: 12, highlighted: true)
-                        }
+                        dashboardWarning
 
                         switch model.section {
                         case .overview: EmptyView()
                         case .conversation: EmptyView()
                         case .devices: devices.frame(maxWidth: 1040).frame(maxWidth: .infinity)
                         case .clipboard: clipboard.frame(maxWidth: 1040).frame(maxWidth: .infinity)
-                        case .gallery: gallery
+                        case .gallery: galleryUnavailable
                         case .files: files
                         case .notifications: notifications
                         case .remote: EmptyView()
@@ -321,6 +317,16 @@ struct Dashboard: View {
                 }
                 .id(model.section)
             }
+        }
+    }
+
+    @ViewBuilder private var dashboardWarning: some View {
+        if let problem = model.problem ?? model.networkProblem {
+            Label(problem, systemImage: "exclamationmark.circle")
+                .foregroundStyle(palette.accent)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .nexusPanel(palette, radius: 12, highlighted: true)
         }
     }
 
@@ -1255,22 +1261,31 @@ struct Dashboard: View {
         }
     }
 
-    private var gallery: some View {
+    private var galleryViewport: some View {
+        // The window bounds both panes so each can scroll independently.
+        VStack(alignment: .leading, spacing: 20) {
+            dashboardWarning
+            GalleryBrowser(gallery: model.gallery, files: model.files, canTransfer: model.canSendFiles,
+                           grouping: $libraryGrouping, deviceID: model.selected?.id ?? "")
+        }
+        .padding(.horizontal, 26)
+        .padding(.top, 4)
+        .padding(.bottom, 26)
+        .frame(maxWidth: 1650, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var galleryUnavailable: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if model.canBrowseGallery {
-                GalleryBrowser(gallery: model.gallery, files: model.files, canTransfer: model.canSendFiles,
-                               grouping: $libraryGrouping, deviceID: model.selected?.id ?? "")
+            if !model.active {
+                empty("Aguardando conexão com o Android.")
+            } else if !model.galleryEnabled {
+                empty("Ative a galeria em Configurações.")
             } else {
-                if !model.active {
-                    empty("Aguardando conexão com o Android.")
-                } else if !model.galleryEnabled {
-                    empty("Ative a galeria em Configurações.")
-                } else {
-                    empty("Autorize as fotos no MasterSync do Android.")
-                }
-                if !mediaFiles.isEmpty {
-                    receivedGallery(mediaFiles, empty: "")
-                }
+                empty("Autorize as fotos no MasterSync do Android.")
+            }
+            if !mediaFiles.isEmpty {
+                receivedGallery(mediaFiles, empty: "")
             }
         }
     }
@@ -1669,6 +1684,7 @@ struct Dashboard: View {
             case .privacy:
                 Toggle("Acessar fotos e vídeos do Android", isOn: $model.galleryEnabled)
                 Toggle("Enviar e receber arquivos", isOn: $model.filesEnabled)
+                LaunchAtLoginSetting()
                 Button("Gerenciar dispositivos") { model.section = .devices }.buttonStyle(UtilityButtonStyle())
                 Button("Rever introdução") { onboardingStep = .welcome; connectionGuide = true }.buttonStyle(UtilityButtonStyle())
             case .scan:
