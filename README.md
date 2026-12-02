@@ -38,9 +38,9 @@ Notificações, SMS, fotos, arquivos, área de transferência e controle do celu
 
 O masterSync liga um celular Android a um Mac por uma conexão criptografada na **mesma rede Wi‑Fi**. Nada passa por servidor de terceiros: o Mac e o celular conversam direto.
 
-- **Mac:** app nativo em SwiftUI e AppKit (macOS 14 ou mais novo), com janela de vidro, barra lateral e ícone na barra de menu.
+- **Mac:** app nativo em SwiftUI e AppKit (macOS 14 ou mais novo), com abas no topo da janela, uma escultura da marca na tela inicial e ícone na barra de menu.
 - **Android:** app nativo em Kotlin, Jetpack Compose e Material 3 (Android 10 ou mais novo).
-- **Visual alinhado nos dois lados:** acento verde‑água, tema claro e escuro.
+- **Visual alinhado nos dois lados:** preto e branco com acento verde, tema claro e escuro.
 - **Sem conta, sem nuvem, sem servidor.** Cada recurso é opcional e pode ser desligado a qualquer hora.
 
 ## Baixar e instalar
@@ -102,9 +102,11 @@ O passo a passo completo (USB, Wi‑Fi, pareamento) está no [guia de uso](docs/
 
 ### Central de comandos (Visão geral)
 
-A tela inicial do Mac é uma central com seis botões que funcionam de verdade: **Não perturbe, Silencioso, Tocar celular, Hotspot, Lanterna e Bloquear**. Ao lado ficam as **notificações de agora** (cada uma com um **X** para excluir, mais **Limpar tudo**) e as **últimas fotos** do celular. Também escolhe se o som do celular sai **no Mac ou no celular**, e tem atalhos para Controlar, Enviar arquivo, Digitalizar e Foto. O nome do celular, o estado da conexão e a bateria ficam na barra lateral.
+A janela do Mac tem as seções em abas no topo: Visão geral, Notificações, SMS, Conversa, Galeria, Arquivos, Apps, Controle remoto, Área de transferência, Dispositivos e Configurações.
 
-<p align="center"><img src="docs/media/visao-geral.gif" width="780" alt="Central de comandos em tema escuro e claro"></p>
+A **Visão geral** mostra o nome do celular, o estado da conexão e a bateria, com atalhos para **Controlar, Enviar arquivo, Foto e Digitalizar**. À direita ficam os **controles rápidos**, seis botões que funcionam de verdade (**Não perturbe, Silencioso, Tocar celular, Hotspot, Lanterna e Bloquear**), e a escolha de onde o som do celular sai: **no Mac ou no celular**. Embaixo ficam os apps fixados, as **notificações recentes** (cada uma com um **X** para excluir, mais **Limpar tudo**) e as **fotos recentes** do celular.
+
+<p align="center"><img src="docs/media/visao-geral.gif" width="860" alt="Visão geral em tema escuro e claro"></p>
 
 ### Barra de menu
 
@@ -115,12 +117,20 @@ O ícone do masterSync na barra de menu mostra a **bateria e o número de não l
 - as **últimas notificações**, com X para excluir e **Limpar**;
 - apps fixados e o último texto copiado no celular.
 
+<p align="center">
+  <img src="docs/media/barra-de-menu-escuro.png" width="300" alt="Painel da barra de menu, tema escuro">
+  &nbsp;&nbsp;
+  <img src="docs/media/barra-de-menu-claro.png" width="300" alt="Painel da barra de menu, tema claro">
+</p>
+
 ### Notificações
 
 As notificações do Android aparecem no Mac, com **responder, dispensar e limpar tudo** (some no celular também). Você escolhe o estilo em **Notificações → Estilo dos avisos**:
 
 - **Padrão do macOS:** o aviso normal do sistema, com o ícone do app do celular anexado como imagem.
 - **Personalizado:** um cartão no canto da tela, acima de qualquer app, com o **ícone do app do celular**. Mostra até 3 avisos, some sozinho em 7 segundos e tem campo para **responder ali mesmo**, sem tirar o foco do que você está fazendo. O modo **Silenciar avisos no Mac** também o silencia.
+
+<p align="center"><img src="docs/media/aviso-escuro.png" width="420" alt="Aviso personalizado com botão Responder"></p>
 
 Mensagens de status do app (como "Pedido de foto recusado") aparecem como um aviso flutuante que some sozinho.
 
@@ -132,29 +142,29 @@ Quando chega um código, o Mac copia o número e avisa num pop‑up no canto da 
 
 Leia, receba e responda os SMS do celular pelo Mac, com nome dos contatos, busca, contador de não lidas e mensagens novas na hora. Só SMS: o RCS do Google Mensagens não é compartilhado pelo Android. Vem desligado e só funciona na edição completa do app, depois que você permite o acesso.
 
-<p align="center"><img src="docs/media/sms.gif" width="780" alt="Tela de SMS"></p>
+<p align="center"><img src="docs/media/sms.gif" width="860" alt="Tela de SMS"></p>
 
 ### Fotos
 
-A galeria do celular no Mac, com abas (Tudo, Fotos, Vídeos, Capturas, Favoritas), grade por dia ou mês, seleção em lote, álbuns e um visualizador com setas do teclado. Atualiza sozinha quando você tira fotos novas.
+A galeria do celular no Mac, com busca por nome, abas (Tudo, Fotos, Vídeos, Capturas, Favoritas), grade por dia ou mês, seleção em lote, álbuns, painel de informações e um visualizador com setas do teclado. Atualiza sozinha quando você tira fotos novas.
 
-<p align="center"><img src="docs/media/fotos.gif" width="780" alt="Galeria de fotos"></p>
+<p align="center"><img src="docs/media/fotos.gif" width="860" alt="Galeria de fotos"></p>
 
 ### Arquivos e armazenamento interno
 
-Arraste arquivos ou pastas (pastas viram `.zip`) para o celular, acompanhe cada transferência e **navegue pelas pastas do armazenamento interno** do celular para baixar o que quiser. Mostra o espaço livre, onde cada coisa é salva e opções como **Abrir ao receber**.
+Arraste arquivos ou pastas (pastas viram `.zip`) para o celular, ou cole o que copiou no Finder. Uma linha entre o Mac e o celular mostra cada transferência andando. Na aba **Armazenamento interno** você **navega pelas pastas do celular** para baixar o que quiser. Ao lado ficam o espaço livre por categoria, onde cada coisa é salva e opções como **Abrir ao receber**.
 
-<p align="center"><img src="docs/media/arquivos.gif" width="780" alt="Tela de arquivos"></p>
+<p align="center"><img src="docs/media/arquivos.gif" width="860" alt="Tela de arquivos"></p>
 
-<p align="center"><img src="docs/media/armazenamento-escuro.png" width="780" alt="Navegador do armazenamento interno do celular"></p>
+<p align="center"><img src="docs/media/armazenamento-escuro.png" width="860" alt="Navegador do armazenamento interno do celular"></p>
 
 ### Controle do celular no próprio app
 
 Veja e use a tela do Android numa janelinha do app, com mouse, rolagem e teclado, **sem aparecer pedido de autorização no celular** e sem cair quando ele bloqueia. Funciona por ADB sem fio e pelo servidor do [scrcpy](https://github.com/Genymobile/scrcpy).
 
-Na tela **Apps**, fixe apps do celular: cada um vira um **app do Mac** (Launchpad e Spotlight) que abre numa janela própria.
+Na tela **Apps**, busque e fixe apps do celular (dá para navegar só pelo teclado): cada um vira um **app do Mac** (Launchpad e Spotlight) que abre numa janela própria.
 
-<p align="center"><img src="docs/media/apps-escuro.png" width="780" alt="Tela de apps do celular"></p>
+<p align="center"><img src="docs/media/apps-escuro.png" width="860" alt="Tela de apps do celular"></p>
 
 ### Digitalizar
 
@@ -245,6 +255,7 @@ As imagens e GIFs deste README são gerados pelos próprios testes de tela:
 
 ```bash
 NEXUS_RENDER_SCALE=2 swift test --package-path macOS --filter "ShellRenderTests|MiniPlayerRenderTests|OnboardingFlowTests"
+NEXUS_README_MEDIA=1 swift test --package-path macOS --filter ReadmeMediaTests   # janelas completas
 scripts/make-readme-media.sh          # precisa do ffmpeg; saída em docs/media/
 ```
 

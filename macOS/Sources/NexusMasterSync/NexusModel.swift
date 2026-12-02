@@ -486,6 +486,13 @@ final class NexusModel: ObservableObject {
         }
     }
 
+    /// Pairs a made-up phone without a connection, for snapshot tests (the README pictures). The app never calls it.
+    func loadForSnapshot(peer: Peer, online isOnline: Bool = true, permissions granted: Message? = nil) {
+        peers = [peer]
+        online = isOnline ? [peer.id] : []
+        if let granted { permissions[peer.id] = granted }
+    }
+
     var selected: Peer? { peers.first { $0.id == selectedID } ?? peers.first(where: { online.contains($0.id) }) ?? peers.first }
     var active: Bool { selected.map { online.contains($0.id) } ?? false }
     /// True while the clipboard syncs, by the app's own channel or by ADB over Wi-Fi/USB.

@@ -318,11 +318,11 @@ extension ShellRenderTests {
 
 @MainActor
 extension ShellRenderTests {
-    private func makeTransfers() -> FileTransfers {
+    func makeTransfers() -> FileTransfers {
         FileTransfers(storage: FileManager.default.temporaryDirectory.appendingPathComponent("gallery-render-\(UUID().uuidString)"), send: { _, _ in })
     }
 
-    private func sampleMedia(count: Int) throws -> (GalleryModel, [MediaEntry]) {
+    func sampleMedia(count: Int) throws -> (GalleryModel, [MediaEntry]) {
         let day: Int64 = 86_400
         let base: Int64 = 1_764_000_000
         let items: [MediaEntry] = try (0..<count).map { index in
@@ -474,13 +474,15 @@ extension ShellRenderTests {
 
 @MainActor
 extension ShellRenderTests {
-    private func filesFixture() throws -> (FileTransfers, PixelFilesModel) {
-        let storage = FileManager.default.temporaryDirectory.appendingPathComponent("files-render-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: true)
+    /// `shownFolder` is only displayed and read (never written); the made-up history lives in a temporary folder.
+    func filesFixture(shownFolder: URL? = nil) throws -> (FileTransfers, PixelFilesModel) {
+        let history = FileManager.default.temporaryDirectory.appendingPathComponent("files-render-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: history, withIntermediateDirectories: true)
+        let storage = shownFolder ?? history
         let offer = #"{"id":"6f9619ff-8b86-d011-b42d-00c04fc964ff","name":"Roteiro_viagem.docx","mime":"application/msword","size":312000,"hash":"x"}"#
         let sent = #"[{"peerID":"6f9619ff-8b86-d011-b42d-00c04fc964ff","offer":\#(offer),"url":"file:///tmp/Roteiro_viagem.docx","date":780000000}]"#
-        try Data(sent.utf8).write(to: storage.appendingPathComponent("sent-history.json"))
-        let files = FileTransfers(storage: storage, send: { _, _ in })
+        try Data(sent.utf8).write(to: history.appendingPathComponent("sent-history.json"))
+        let files = FileTransfers(storage: storage, history: history, send: { _, _ in })
         let pixel = PixelFilesModel(downloads: storage)
         pixel.shell = { command in
             if command.hasPrefix("ls -la") {
@@ -553,6 +555,15 @@ extension ShellRenderTests {
     func testSmsScreenRendersUnavailableAndWithConversations() throws {
         let model = NexusModel()
         _ = try render(SmsScreen(model: model, sms: model.sms), name: "sms-indisponivel", scheme: .dark, width: 944, height: 560)
+        let sms = try smsFixture()
+        for scheme in [ColorScheme.dark, .light] {
+            _ = try render(SmsScreen(model: model, sms: sms, availableOverride: true), name: "sms", scheme: scheme, width: 944, height: 560)
+        }
+        _ = try render(SmsScreen(model: model, sms: sms, availableOverride: true), name: "sms-estreita", scheme: .dark, width: 484, height: 560)
+    }
+
+    /// Made-up conversations for the pictures in the README; nothing here comes from a real phone.
+    func smsFixture() throws -> SmsModel {
         let sms = SmsModel()
         var requests: [Message] = []
         sms.send = { requests.append($0) }
@@ -576,9 +587,6 @@ extension ShellRenderTests {
             SmsEntry(id: "b", threadId: "1", address: "+5511999990000", body: "Vi sim! Ficou muito bom, só ajustaria o onboarding.", date: now - 300_000, outgoing: true),
             SmsEntry(id: "c", threadId: "1", address: "+5511999990000", body: "Fechado. Te mando a versão nova até as 16h", date: now - 60_000, outgoing: false)]
         sms.receive(messages)
-        for scheme in [ColorScheme.dark, .light] {
-            _ = try render(SmsScreen(model: model, sms: sms, availableOverride: true), name: "sms", scheme: scheme, width: 944, height: 560)
-        }
-        _ = try render(SmsScreen(model: model, sms: sms, availableOverride: true), name: "sms-estreita", scheme: .dark, width: 484, height: 560)
+        return sms
     }
 }
