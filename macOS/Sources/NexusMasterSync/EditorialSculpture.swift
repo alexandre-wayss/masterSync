@@ -137,6 +137,22 @@ private enum SculptureResourceCache {
     }
 }
 
+/// The sculpture as a still picture, for snapshots (the README pictures and the render tests).
+@MainActor
+enum SculptureStill {
+    private static let renderer: SculptureRenderer? = MTLCreateSystemDefaultDevice()
+        .flatMap { try? SculptureResources(device: $0) }.map(SculptureRenderer.init(resources:))
+    private static var cache: [String: CGImage] = [:]
+
+    static func image(width: Int, height: Int, dark: Bool) -> CGImage? {
+        let key = "\(width)x\(height)-\(dark)"
+        if let image = cache[key] { return image }
+        let image = renderer?.still(width: width, height: height, dark: dark)
+        cache[key] = image
+        return image
+    }
+}
+
 @MainActor
 private final class SculptureRenderer: NSObject, MTKViewDelegate {
     private let resources: SculptureResources
@@ -247,6 +263,48 @@ private final class SculptureRenderer: NSObject, MTKViewDelegate {
             command.commit()
             view.revealFirstFrame(animate: mode != .off)
         }
+    }
+
+    /// Draws one frame in the "animation off" pose into an offscreen texture. Snapshots use it, since a Metal layer does not
+    /// show up in ImageRenderer or cacheDisplay.
+    func still(width: Int, height: Int, dark: Bool) -> CGImage? {
+        guard width > 0, height > 0 else { return nil }
+        let device = resources.device
+        let colorDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        colorDescriptor.usage = .renderTarget
+        colorDescriptor.storageMode = .managed
+        let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float_stencil8, width: width, height: height, mipmapped: false)
+        depthDescriptor.usage = .renderTarget
+        depthDescriptor.storageMode = .private
+        guard let color = device.makeTexture(descriptor: colorDescriptor), let depth = device.makeTexture(descriptor: depthDescriptor) else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = color
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        let background = dark ? 0.0 : 1.0
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(background, background, background, 1)
+        pass.depthAttachment.texture = depth
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.storeAction = .dontCare
+        pass.depthAttachment.clearDepth = 1
+        self.dark = dark
+        var still = SculptureMotion()
+        let pose = still.sample(at: 0, mode: .off, targetGap: 0.025, isConnecting: false, fraction: 0, transferring: false,
+                                charging: false, mediaSpeed: 0)
+        guard let command = encode(pass, width: width, height: height, pose: pose, sendsFile: false),
+              let blit = command.makeBlitCommandEncoder() else { return nil }
+        blit.synchronize(resource: color)
+        blit.endEncoding()
+        command.commit()
+        command.waitUntilCompleted()
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+        color.getBytes(&pixels, bytesPerRow: bytesPerRow, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
+                       space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     private func encode(_ pass: MTLRenderPassDescriptor, width: Int, height: Int, pose: SculptureMotion.Pose,
@@ -485,7 +543,14 @@ struct EditorialSculpture: View {
                     let reference = min(geometry.size.width, geometry.size.height)
                     return content.offset(x: reference * 0.021, y: reference * 0.016)
                 }
-            if !snapshot {
+            if snapshot {
+                GeometryReader { stage in
+                    if let still = SculptureStill.image(width: Int(stage.size.width * 2), height: Int(stage.size.height * 2),
+                                                        dark: scheme == .dark) {
+                        Image(decorative: still, scale: 2).resizable()
+                    }
+                }
+            } else {
                 MetalSculpture(state: state, dark: scheme == .dark, mode: mode,
                                launch: launch, events: events, withinViewport: withinViewport)
             }
