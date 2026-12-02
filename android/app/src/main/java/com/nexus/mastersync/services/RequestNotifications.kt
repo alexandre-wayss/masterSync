@@ -44,6 +44,32 @@ object RequestNotifications {
             .setAutoCancel(true).build())
     }
 
+    const val OPEN_FILES_EXTRA = "open-files"
+    private const val FILE_CHANNEL = "received-files"
+    private const val FILE_ID = 1007
+
+    fun notifyFile(context: Context, received: TransferQueue.Received) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return
+        manager.createNotificationChannel(NotificationChannel(
+            FILE_CHANNEL, "Arquivos recebidos", NotificationManager.IMPORTANCE_HIGH,
+        ))
+
+        // All file alerts open the same inbox, so they can share a PendingIntent.
+        val intent = Intent(context, MainActivity::class.java).putExtra(OPEN_FILES_EXTRA, true)
+        val pending = PendingIntent.getActivity(context, 19, intent, PendingIntent.FLAG_IMMUTABLE)
+        val name = received.item.name
+        val notification = Notification.Builder(context, FILE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_nexus)
+            .setContentTitle("Arquivo recebido do Mac")
+            .setContentText(name)
+            .setStyle(Notification.BigTextStyle().bigText(name))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        manager.notify("${received.peer}:${received.item.id}", FILE_ID, notification)
+    }
+
     private const val CHAT_ID = 1006
 
     /** A new message arrived in the Conversa chat from the Mac; taps open the chat. */

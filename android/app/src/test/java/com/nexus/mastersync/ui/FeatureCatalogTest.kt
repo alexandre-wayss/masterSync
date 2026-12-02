@@ -60,7 +60,15 @@ class FeatureCatalogTest {
 
     @Test fun macOfflineIsAwaitingNotPending() {
         val f = feature(FeatureId.Files, allOn, connected = false, perms = Permissions())
-        assertEquals(StepState.AwaitingMac, f.requirements.single().state)
+        assertEquals(StepState.AwaitingMac, f.requirements.single { !it.optional }.state)
+        assertEquals(FeatureStatus.Active, f.status)
+    }
+
+    @Test fun filesCanReceiveWithAppNotificationsDisabled() {
+        val f = feature(FeatureId.Files, allOn, access = access.copy(appNotifications = false))
+        val notifications = f.requirements.single { it.action == StepAction.OpenAppSettings }
+        assertEquals(StepState.Pending, notifications.state)
+        assertTrue(notifications.optional)
         assertEquals(FeatureStatus.Active, f.status)
     }
 

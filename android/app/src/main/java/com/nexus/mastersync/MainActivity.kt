@@ -364,6 +364,10 @@ class MainActivity : ComponentActivity() {
             shared.value = stream?.takeIf { it.scheme == "content" }
             if (shared.value == null) sharedText.value = SharedLink.draft(intent.getStringExtra(Intent.EXTRA_TEXT))
             tab.value = Tab.Conversation
+        } else if (intent.getBooleanExtra(RequestNotifications.OPEN_FILES_EXTRA, false)) {
+            intent.removeExtra(RequestNotifications.OPEN_FILES_EXTRA)
+            tab.value = Tab.Home
+            openFeature.value = FeatureId.Files
         } else if (intent.getBooleanExtra("open-share", false)) tab.value = Tab.Conversation
         else if (intent.getStringExtra("accept-scan") != null) {
             tab.value = Tab.Home

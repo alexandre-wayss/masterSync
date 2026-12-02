@@ -48,7 +48,8 @@ fun buildFeatures(options: NexusController.Options, permissions: NexusController
             mac(permissions.clipboard, "Celular → Área de transferência"),
             keepConnected(optional = true))),
         feature(FeatureId.Files, "Arquivos", "Envie e receba arquivos", options.files, listOf(
-            mac(permissions.files, "Galeria → Arquivos"))),
+            mac(permissions.files, "Galeria → Arquivos"),
+            appNotifications.copy(label = "Avisos de arquivos recebidos", optional = true))),
         feature(FeatureId.Gallery, "Galeria", "Fotos e vídeos no Mac", options.gallery, listOf(
             Requirement("Fotos e vídeos", "Permitir fotos", "Configuração do Android",
                 state(access.mediaFull || access.mediaPartial), StepAction.RequestGallery),

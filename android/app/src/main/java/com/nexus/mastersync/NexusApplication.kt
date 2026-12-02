@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.BatteryManager
+import android.util.Log
 import com.nexus.mastersync.protocol.LocalClient
 import com.nexus.mastersync.protocol.Wire
 import com.nexus.mastersync.services.NotificationRelay
@@ -214,7 +215,11 @@ class NexusController(val context: Context) {
     var listener: NotificationRelay? = null
 
     val client = LocalClient(context) { peer, message -> main.launch { receive(peer, message) } }
-    val transfers = TransferQueue(context, client::sendTo)
+    val transfers = TransferQueue(context, client::sendTo) { received ->
+        // A failure to post the notification must not report a failed transfer to the Mac.
+        runCatching { RequestNotifications.notifyFile(context, received) }
+            .onFailure { Log.w("MasterSync", "Could not post the file notification", it) }
+    }
     private val smsBridge = com.nexus.mastersync.services.SmsBridge(context, client::sendTo) { client.status.value.connected?.id }
     val scans = ScanLibrary(context)
     val gallery = RemoteGallery(context, { peer ->

@@ -21,7 +21,11 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 
-class TransferQueue(private val context: Context, private val sendTo: (String, JSONObject) -> Boolean) {
+class TransferQueue(
+    private val context: Context,
+    private val sendTo: (String, JSONObject) -> Boolean,
+    private val onReceived: (Received) -> Unit,
+) {
     data class Item(val id: String, val name: String, val mime: String, val size: Long, val hash: String) {
         fun offer() = reply("fileOffer", id).put("name", name).put("mime", mime).put("size", size).put("hash", hash)
     }
@@ -258,6 +262,8 @@ class TransferQueue(private val context: Context, private val sendTo: (String, J
         mutableFeedback.value = "${item.name} recebido."
         SculptureSignals.emit(SculptureEvent.TransferComplete)
         send(reply("fileComplete", item.id))
+        // A retried offer for an already saved file is acknowledged in accept().
+        onReceived(Received(item, record.destination, record.peer))
     }
 
     private fun announce() {
